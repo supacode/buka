@@ -2,7 +2,7 @@
 //!
 //! - `app`: what the window holds and does, the photo on screen among the others in its folder;
 //! - `ui`: how it's drawn;
-//! - `menu`: the File and View menus;
+//! - `menu`: the File and View menus, and the app menu's own item;
 //! - `i18n`: every word, from the catalogs in `locales/` and macOS's own;
 //! - `library`: the photos on disk, and their thumbnails;
 //! - `zoom`: where the photo is drawn, and how big;
@@ -66,6 +66,7 @@ fn build(first: Option<PathBuf>) -> rune::App<App> {
     let app = spec
         .with_init(move || App::new(first))
         .on_open_files(App::open_files)
+        .on_focus(App::focused)
         .settle_ready(SETTLE, App::settled);
     items.into_iter().fold(app, rune::App::menu_item)
 }
@@ -84,7 +85,10 @@ pub fn start() {
     let handle = app.handle();
     app.on_ready(move |_| {
         let menu = handle.clone();
-        handle.update(move |s, _| s.attach_menu(menu));
+        handle.update(move |s, tx| {
+            s.attach_menu(menu);
+            s.offer_default(tx);
+        });
     })
     .run();
 }

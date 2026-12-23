@@ -12,6 +12,11 @@
   "dialog.photos": "Photos",
   "export.untitled": "Photo",
 
+  "default.question": "Make {{app}} your default photo viewer?",
+  "default.detail": "Photos you open from Finder and other apps will open in {{app}}. You can do this later from the {{app}} menu.",
+  "default.use": "Use {{app}}",
+  "default.not_now": "Not Now",
+
   "notice.app_unavailable": "{{app}} couldn’t be opened.",
   "notice.finder_failed": "Finder couldn’t show this photo.",
   "notice.trash_failed": "“{{name}}” couldn’t be moved to the Trash: {{reason}}",
@@ -20,6 +25,9 @@
   "notice.no_photos_in": "There are no photos in “{{name}}”.",
   "notice.no_photos_dropped": "There are no photos in these folders.",
   "notice.unreadable": "“{{name}}” couldn’t be read: {{reason}}",
+  "notice.made_default": "Photos now open in {{app}}.",
+  "notice.default_failed": "{{app}} couldn’t be made the default photo viewer: {{reason}}",
+  "notice.not_in_applications": "Move {{app}} to the Applications folder first, so photos can open in it.",
 
   "error.not_ready": "Picha isn’t ready yet.",
   "error.not_a_photo": "This isn’t a photo macOS can read.",
@@ -31,8 +39,10 @@
   "error.export_formats": "Picha exports JPEG, HEIC, PNG, TIFF and PDF.",
   "error.export_unwritten": "macOS couldn’t write it.",
   "error.unfollowable_path": "macOS can’t follow this file’s path.",
+  "error.not_default": "macOS didn’t say why.",
 
   "menu.about": "About {{app}}",
+  "menu.make_default": "Make {{app}} the Default Photo Viewer",
   "menu.hide": "Hide {{app}}",
   "menu.quit": "Quit {{app}}",
   "menu.services": "Services",

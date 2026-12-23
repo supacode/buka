@@ -5,9 +5,11 @@
 //! - `dropping`: a folder, or photos and folders together, dropped to browse by themselves;
 //! - `browsing`: stepping through a folder, each photo there at once;
 //! - `file_menu`: the File menu's hand-offs to macOS;
+//! - `default_viewer`: asking to be the app photos open in, once, and the app menu's item;
 //! - `view_menu`: zoom, the sidebar, the contact sheet, the dock and the slideshow.
 
 mod browsing;
+mod default_viewer;
 mod dropping;
 mod file_menu;
 mod opening;

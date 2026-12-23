@@ -1,9 +1,11 @@
 //! What Picha asks of macOS itself, where Rune doesn't offer it: AppKit's menus, recent
-//! documents, Open With and printing (`appkit`), ImageIO's HEIC and thumbnails (`imageio`), and
-//! `sips`'s exports (`sips`).
+//! documents, Open With, printing and the default photo viewer (`appkit`), ImageIO's HEIC and
+//! thumbnails (`imageio`), and `sips`'s exports (`sips`).
 //!
 //! `appkit` and `imageio` are the only code that calls macOS's own APIs, and so the only unsafe
 //! code in Picha.
+
+use std::path::{Path, PathBuf};
 
 pub mod appkit;
 pub mod imageio;
@@ -36,10 +38,53 @@ pub fn show_icon() {
 
 /// Whether Picha runs from an app bundle: `Picha.app/Contents/MacOS/Picha`.
 fn in_bundle() -> bool {
-    std::env::current_exe().is_ok_and(|exe| {
-        exe.ancestors()
-            .nth(3)
-            .and_then(|bundle| bundle.extension())
-            .is_some_and(|ext| ext == "app")
-    })
+    bundle().is_some()
+}
+
+/// The app bundle Picha runs from, if it runs from one.
+fn bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let bundle = exe.ancestors().nth(3)?;
+    (bundle.extension()? == "app").then(|| bundle.to_path_buf())
+}
+
+/// The app bundle Picha runs from, if it's been put in Applications, where macOS can always
+/// find it to open photos in. A downloaded app opened where it was unzipped runs from a hidden
+/// copy that macOS makes, until it's moved there.
+#[cfg(not(test))]
+pub fn installed() -> Option<PathBuf> {
+    bundle().filter(|bundle| in_applications(bundle, std::env::home_dir().as_deref()))
+}
+
+/// Whether `bundle` is in `/Applications` or the Applications folder in `home`.
+fn in_applications(bundle: &Path, home: Option<&Path>) -> bool {
+    bundle.starts_with("/Applications")
+        || home.is_some_and(|home| bundle.starts_with(home.join("Applications")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_app_in_applications_counts_as_installed() {
+        let home = Path::new("/Users/someone");
+        for (bundle, installed) in [
+            ("/Applications/Picha.app", true),
+            ("/Applications/Photos/Picha.app", true),
+            ("/Users/someone/Applications/Picha.app", true),
+            ("/Users/someone/Downloads/Picha.app", false),
+            (
+                "/private/var/folders/x/T/AppTranslocation/1A2B/d/Picha.app",
+                false,
+            ),
+            ("/Volumes/Picha/Picha.app", false),
+        ] {
+            assert_eq!(
+                in_applications(Path::new(bundle), Some(home)),
+                installed,
+                "{bundle}"
+            );
+        }
+    }
 }

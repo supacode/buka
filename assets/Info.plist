@@ -32,7 +32,8 @@
     <string>zh_TW</string>
   </array>
   <!-- The photos Picha views. macOS then lists it under Open With, hands it the photos picked
-       there, and keeps its Open Recent list. Alternate: it never takes over as the default. -->
+       there, and keeps its Open Recent list. Alternate: it never takes over as the default unasked;
+       src/app/viewer.rs asks. -->
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

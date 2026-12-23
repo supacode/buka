@@ -20,6 +20,11 @@ Picha is a minimal, native photo viewer for macOS, written in Rust with
   (`src/platform/imageio.rs`); Rune decodes the rest.
 - Each photo is simply there in place of the one before, however it's reached: nothing slides,
   fades or morphs, in the slideshow either.
+- Picha can be the app photos open in from Finder and other apps. It asks the once, the first
+  time it runs from Applications while they open in another app; Make Picha the Default Photo
+  Viewer, in the Picha menu under About, does it any time after (`src/app/viewer.rs`). Run from
+  anywhere else, as from Downloads, it doesn't ask, and the item says to move it to Applications
+  first: macOS can only open photos in an app it can find again.
 
 ## The File menu
 
@@ -106,12 +111,12 @@ English, and `cargo test` checks that each catalog has only English's keys and p
 
 | Where | What |
 | --- | --- |
-| `src/app/` | the app's state and what it does: browsing a folder (`browse.rs`), the File menu's jobs (`file.rs`), sidebar, zoom and slideshow (`view.rs`), and the threads that decode, list and export (`work.rs`) |
+| `src/app/` | the app's state and what it does: browsing a folder (`browse.rs`), the File menu's jobs (`file.rs`), being the app photos open in (`viewer.rs`), sidebar, zoom and slideshow (`view.rs`), and the threads that decode, list and export (`work.rs`) |
 | `src/ui/` | what's drawn: the stage and its slides (`stage.rs`), the dock, the sidebar and contact sheet |
 | `src/menu.rs`, `src/zoom.rs` | the menu bar, and zooming and panning |
 | `src/library/` | the photos browsed, from a folder in Finder's order or dropped together, and their thumbnails |
 | `src/i18n/` | the words: the catalog, and macOS's own for the menus |
-| `src/platform/` | the only code that calls macOS: AppKit (Open With's apps, printing, the recent list, the menu symbols), ImageIO and `sips` |
+| `src/platform/` | the only code that calls macOS: AppKit (Open With's apps, printing, the recent list, the menu symbols, the app photos open in), ImageIO and `sips` |
 | `src/error.rs` | what can go wrong, each said in the catalog's words |
 | `src/tests/` | the app driven headless: opening, browsing, the File and View menus |
 
@@ -138,8 +143,8 @@ open dist/Picha.app
 ```
 
 The app runs from wherever it sits; there's nothing to install. It tells macOS it views photos,
-so it's in Finder's Open With menu, but it never takes over as the default app for them. Built
-here, it's signed for this Mac only and isn't notarized, so it's not for sharing: a release is.
+so it's in Finder's Open With menu, but it never takes over as the default app for them unasked.
+Built here, it's signed for this Mac only and isn't notarized, so it's not for sharing: a release is.
 
 The icon is drawn in `assets/Picha.icon` (light and dark SVGs), with `assets/icon.png` as the
 version older macOS shows. The dark Dock icon on macOS 26 needs Xcode's `actool` to compile; without

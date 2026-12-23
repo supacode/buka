@@ -1,10 +1,11 @@
 //! What the window holds and does: the photo on screen among the others browsed (`browse`),
-//! the File menu's hand-offs to macOS (`file`), how the photo is shown (`view`), and the work done
-//! off the UI thread (`work`).
+//! the File menu's hand-offs to macOS (`file`), how the photo is shown (`view`), being the app
+//! photos open in (`viewer`), and the work done off the UI thread (`work`).
 
 mod browse;
 mod file;
 mod view;
+mod viewer;
 mod work;
 
 use std::cell::Cell;
@@ -22,7 +23,7 @@ use work::{Done, Work};
 
 use crate::library::thumbs::Thumbs;
 use crate::menu;
-use crate::platform::appkit;
+use crate::platform::appkit::{self, Viewer};
 use crate::zoom::Zoom;
 
 /// How long a notice stays up, in seconds.
@@ -72,6 +73,12 @@ pub struct App {
     /// Whether the photo on screen had decoded when the window was last brought up to date:
     /// then it can be zoomed, and the dock has its zoom buttons.
     ready: bool,
+
+    // Being the app photos open in (`viewer`).
+    /// Which app photos open in, as last seen.
+    viewer: Viewer,
+    /// Whether macOS is still answering whether they'll open in Picha.
+    making_default: bool,
 
     notice: Option<Notice>,
     menu_bar: MenuBar,
@@ -135,6 +142,8 @@ impl App {
             slideshow: None,
             full_screen: Cell::new(false),
             ready: false,
+            viewer: appkit::viewer(),
+            making_default: false,
             notice: None,
             menu_bar: MenuBar::default(),
         }
@@ -190,11 +199,12 @@ impl App {
         stepped
     }
 
-    /// Whether there's nothing left to list, decode or export, so a headless capture shows the
-    /// photo.
+    /// Whether there's nothing left to list, decode, export or hear back about, so a headless
+    /// capture shows the photo.
     pub fn settled(&self) -> bool {
         self.listing.is_none()
             && self.exporting == 0
+            && !self.making_default
             && (self.sidebar == Sidebar::Hidden || !self.thumbs.busy())
             && self.decode().is_none_or(Decode::done)
     }
@@ -209,6 +219,7 @@ impl App {
                 Done::Listed { source, photos } => self.listed(source, photos, tx),
                 Done::Converted { path, jpeg } => self.converted(&path, jpeg),
                 Done::Exported { to, result } => self.exported(&to, result, tx),
+                Done::MadeDefault { result } => self.made_default(result, tx),
                 Done::Thumbnail { path, jpeg } => match &self.cache {
                     Some(cache) => self.thumbs.made(cache, &path, jpeg),
                     None => false,
@@ -241,9 +252,10 @@ impl App {
         tx.wake_at(until);
     }
 
-    /// What the File and View menus show for the window as it is.
+    /// What the menus show for the window as it is.
     pub fn menu_shape(&self) -> menu::Shape {
         menu::Shape {
+            viewer: self.viewer,
             photo: self.current.is_some(),
             recent: self.recent.clone(),
             openers: self.openers.apps.clone(),

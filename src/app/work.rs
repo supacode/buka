@@ -1,4 +1,5 @@
-//! Work done off the UI thread: listing folders, rewriting HEICs, exporting and making thumbnails.
+//! Work done off the UI thread: listing folders, rewriting HEICs, exporting, making thumbnails
+//! and waiting for macOS to make Picha the app photos open in.
 //! Each job hands what it finishes back to the window, which takes it in as it polls.
 
 use std::io;
@@ -29,6 +30,9 @@ pub enum Done {
     Thumbnail {
         path: PathBuf,
         jpeg: Result<Vec<u8>, Error>,
+    },
+    MadeDefault {
+        result: Result<(), Error>,
     },
 }
 

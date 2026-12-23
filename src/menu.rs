@@ -1,4 +1,5 @@
-//! The File and View menus, laid out like Preview's, in macOS's words and with its symbols.
+//! The File and View menus, laid out like Preview's, in macOS's words and with its symbols; and
+//! the one item Picha adds to the app menu, to have photos open in it.
 //!
 //! Picha only views photos: everything else on the File menu hands the photo to macOS, or to
 //! the app of macOS's that does the job (Finder, the apps that open photos, Image Capture,
@@ -12,13 +13,15 @@ use rune::{MenuItem, Shortcut, Tx};
 use rune_i18n::Key;
 
 use crate::app::{self, App, Sidebar};
-use crate::i18n::{self, key};
-use crate::platform::appkit::{Icon, Opener};
+use crate::i18n::{self, key, t};
+use crate::platform::appkit::{Icon, Opener, Viewer};
 use crate::platform::apps::{IMAGE_CAPTURE, SCREENSHOT};
 
-/// What the File and View menus depend on.
+/// What the menus depend on.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shape {
+    /// Which app photos open in.
+    pub viewer: Viewer,
     /// Whether a photo is open.
     pub photo: bool,
     /// The files macOS lists as recently opened, newest first.
@@ -39,6 +42,7 @@ pub struct Shape {
 /// The menu bar's custom items, and the icon beside each, by its title.
 pub fn items(shape: &Shape) -> (Vec<MenuItem<App>>, Vec<(String, Icon)>) {
     let mut menu = Menu::default();
+    menu.make_default(shape.viewer);
     file(menu.named("File"), shape);
     view(menu.named("View"), shape);
     (menu.items, menu.icons)
@@ -294,6 +298,24 @@ impl Menu {
 
     fn separator(&mut self) {
         self.items.push(MenuItem::separator().menu(self.name));
+    }
+
+    /// The app menu's own item, set apart after About: making Picha the app photos open in.
+    /// It's dimmed once they do. Until Picha is in Applications, it says to move it there.
+    fn make_default(&mut self, viewer: Viewer) {
+        /// About, by its action, which is how Rune finds an item of AppKit's to put others after.
+        const ABOUT: &str = "orderFrontStandardAboutPanel:";
+        let title = t!("menu.make_default", app = crate::NAME);
+        self.icons
+            .push((title.clone(), Icon::Symbol("photo.badge.checkmark")));
+        // Each put after About follows the one before it.
+        self.items.push(MenuItem::separator().after(ABOUT));
+        self.items.push(
+            MenuItem::new(title, App::make_default)
+                .id("make-default")
+                .after(ABOUT)
+                .enabled(viewer != Viewer::Picha),
+        );
     }
 
     /// Open Recent: the files, newest first, each with its icon, and Clear Menu.

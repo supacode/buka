@@ -7,14 +7,17 @@
 //! - the system's list of recently opened documents, which macOS keeps for Picha and also
 //!   shows in its Dock menu and in Apple menu > Recent Items;
 //! - the symbols beside the menu bar's items;
-//! - an Edit menu without Emoji & Symbols.
+//! - an Edit menu without Emoji & Symbols;
+//! - which app photos open in, and asking for it to be Picha.
 //!
 //! Tests reach macOS only to read words. Printing is written down for the test to read, Open
-//! With offers Preview alone, the recent list is left alone, and the language is English.
+//! With offers Preview alone, the recent list is left alone, the language is English, and which
+//! app photos open in is the test's to say.
 
 #![allow(unsafe_code)]
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 
 use rune_objc::foundation::{NSArray, NSBundle};
 use rune_objc::{AnyObject, NSString, Retained, autoreleasepool, class, msg_send};
@@ -176,6 +179,85 @@ pub fn clear_recent() {
     os::clear_recent();
 }
 
+/// The kinds of photo Picha views, as `assets/Info.plist` tells macOS: those it can be the app
+/// they open in.
+pub const PHOTO_TYPES: [&str; 7] = [
+    "public.jpeg",
+    "public.png",
+    "com.compuserve.gif",
+    "org.webmproject.webp",
+    "com.microsoft.bmp",
+    "public.heic",
+    "public.heif",
+];
+
+/// Which app photos open in, as far as Picha is concerned.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Viewer {
+    /// Every kind of photo Picha views opens in Picha.
+    Picha,
+    /// Some kinds open in another app.
+    Another,
+    /// Picha isn't in Applications (see `platform::installed`), so photos can't be opened in it
+    /// from wherever it is.
+    #[default]
+    Uninstalled,
+}
+
+/// Which app photos open in.
+pub fn viewer() -> Viewer {
+    #[cfg(test)]
+    return DEFAULT_VIEWER.with(|d| d.borrow().viewer);
+    #[cfg(not(test))]
+    os::viewer()
+}
+
+/// Asks macOS to open every kind of photo Picha views in Picha. macOS answers for each kind in
+/// its own time, on a thread of its own, so the answers come through the receiver, one for each
+/// of `PHOTO_TYPES`. Picha has to be in Applications.
+pub fn make_default_viewer() -> Receiver<Result<(), Error>> {
+    #[cfg(not(test))]
+    return os::make_default_viewer();
+    #[cfg(test)]
+    {
+        let (answer, answers) = std::sync::mpsc::channel();
+        DEFAULT_VIEWER.with(|d| d.borrow_mut().viewer = Viewer::Picha);
+        for _ in PHOTO_TYPES {
+            answer.send(Ok(())).ok();
+        }
+        answers
+    }
+}
+
+/// Whether Picha has asked yet if photos should open in it. It asks only the once, and its
+/// preferences remember that it has.
+pub fn offered_default() -> bool {
+    #[cfg(test)]
+    return DEFAULT_VIEWER.with(|d| d.borrow().offered);
+    #[cfg(not(test))]
+    os::offered_default()
+}
+
+/// Remembers that Picha has asked if photos should open in it.
+pub fn note_offered_default() {
+    #[cfg(test)]
+    DEFAULT_VIEWER.with(|d| d.borrow_mut().offered = true);
+    #[cfg(not(test))]
+    os::note_offered_default();
+}
+
+/// Asks, in a dialog, whether photos should open in Picha, and says whether the answer was yes.
+pub fn ask_to_be_default() -> bool {
+    #[cfg(test)]
+    return DEFAULT_VIEWER.with(|d| {
+        let mut d = d.borrow_mut();
+        d.asked += 1;
+        d.answer
+    });
+    #[cfg(not(test))]
+    os::ask_to_be_default()
+}
+
 /// Says which icon goes beside each menu item, by its title. Rune doesn't put icons on menu
 /// items, and makes the items afresh each time the app sets the menu bar, so they're put on as
 /// a menu opens, once `watch_menus` has been called.
@@ -211,6 +293,45 @@ thread_local! {
     pub static PRINTED: std::cell::RefCell<Vec<(PathBuf, PathBuf)>> = const {
         std::cell::RefCell::new(Vec::new())
     };
+
+    /// Which app photos open in for each test, and what's asked about it.
+    pub static DEFAULT_VIEWER: std::cell::RefCell<DefaultViewer> =
+        std::cell::RefCell::new(DefaultViewer::default());
+}
+
+/// Which app photos open in for a test, and what's asked about it.
+#[cfg(test)]
+#[derive(Debug, Default)]
+pub struct DefaultViewer {
+    pub viewer: Viewer,
+    /// Whether Picha has asked if photos should open in it.
+    pub offered: bool,
+    /// How many times it's asked.
+    pub asked: usize,
+    /// What the test answers when it's asked.
+    pub answer: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PHOTO_TYPES;
+
+    /// Picha asks to be the app for the kinds of photo it tells macOS it views, and no others.
+    #[test]
+    fn the_kinds_of_photo_are_those_info_plist_lists() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/Info.plist");
+        let plist = std::fs::read_to_string(path).unwrap();
+        let (_, after) = plist
+            .split_once("<key>LSItemContentTypes</key>")
+            .expect("Info.plist lists the kinds of photo");
+        let (listed, _) = after.split_once("</array>").unwrap();
+        let listed: Vec<&str> = listed
+            .split("<string>")
+            .skip(1)
+            .filter_map(|s| s.split_once("</string>").map(|(kind, _)| kind))
+            .collect();
+        assert_eq!(listed, PHOTO_TYPES);
+    }
 }
 
 #[cfg(not(test))]
@@ -226,15 +347,18 @@ mod os {
         NSApplication, NSImage, NSMenu, NSMenuDidBeginTrackingNotification, NSWorkspace,
         NSWorkspaceOpenConfiguration,
     };
-    use rune_objc::foundation::{NSArray, NSNotification, NSNotificationCenter, NSURL};
+    use std::sync::mpsc::{self, Receiver};
+
+    use rune::{MessageButton, MessageDialog};
+    use rune_objc::foundation::{NSArray, NSError, NSNotification, NSNotificationCenter, NSURL};
     use rune_objc::{
-        AnyObject, NSSize, NSString, RcBlock, Retained, Sel, autoreleasepool, class, msg_send,
-        objc_bool, sel,
+        AnyObject, BOOL, NSSize, NSString, RcBlock, Retained, Sel, autoreleasepool, class,
+        from_objc_bool, msg_send, objc_bool, sel,
     };
 
-    use super::{Icon, Opener};
+    use super::{Icon, Opener, PHOTO_TYPES, Viewer};
     use crate::error::Error;
-    use crate::i18n::{self, key};
+    use crate::i18n::{self, key, t};
 
     unsafe extern "C" {
         fn pthread_main_np() -> c_int;
@@ -244,6 +368,10 @@ mod os {
     unsafe extern "C" {
         static NSMenuDidAddItemNotification: *const AnyObject;
     }
+
+    // For `UTType`, the kinds of file macOS knows.
+    #[link(name = "UniformTypeIdentifiers", kind = "framework")]
+    unsafe extern "C" {}
 
     fn on_main_thread() -> bool {
         // SAFETY: `pthread_main_np` only reads the calling thread's identity.
@@ -399,6 +527,137 @@ mod os {
                     msg_send![controller, clearRecentDocuments: ptr::null_mut::<AnyObject>()];
             }
         }
+    }
+
+    /// The UTType macOS knows the kind of file `id` by.
+    fn content_type(id: &str) -> Option<Retained<AnyObject>> {
+        let id = NSString::from_str(id);
+        // SAFETY: `+[UTType typeWithIdentifier:]` (macOS 11) returns an autoreleased UTType, or
+        // nil for an identifier it doesn't know.
+        unsafe {
+            let kind: *mut AnyObject =
+                msg_send![class!(UTType), typeWithIdentifier: id.as_objc_ptr()];
+            Retained::retain_raw(kind)
+        }
+    }
+
+    /// The bundle identifier of the app at `path`, by which macOS knows it whichever copy of it
+    /// it finds.
+    fn bundle_id(path: &Path) -> Option<String> {
+        super::bundle(path.to_str()?)?
+            .bundle_identifier()
+            .map(|id| id.to_string())
+    }
+
+    pub fn viewer() -> Viewer {
+        let Some(picha) = crate::platform::installed().and_then(|app| bundle_id(&app)) else {
+            return Viewer::Uninstalled;
+        };
+        autoreleasepool(|| {
+            let workspace = NSWorkspace::shared_workspace();
+            let opens_in_picha = |id: &str| {
+                let Some(kind) = content_type(id) else {
+                    return false;
+                };
+                // SAFETY: `workspace` and `kind` are live. `-URLForApplicationToOpenContentType:`
+                // (macOS 12) returns an autoreleased NSURL, or nil when no app opens the kind.
+                let app = unsafe {
+                    let app: *mut NSURL = msg_send![
+                        workspace.as_objc_ptr(),
+                        URLForApplicationToOpenContentType: kind.as_ptr()
+                    ];
+                    Retained::retain_raw(app)
+                };
+                app.as_deref()
+                    .and_then(url_path)
+                    .and_then(|app| bundle_id(&app))
+                    .is_some_and(|app| app == picha)
+            };
+            if PHOTO_TYPES.into_iter().all(opens_in_picha) {
+                Viewer::Picha
+            } else {
+                Viewer::Another
+            }
+        })
+    }
+
+    pub fn make_default_viewer() -> Receiver<Result<(), Error>> {
+        let (answer, answers) = mpsc::channel();
+        let Some(picha) = crate::platform::installed().as_deref().and_then(file_url) else {
+            answer.send(Err(Error::NotDefault(None))).ok();
+            return answers;
+        };
+        autoreleasepool(|| {
+            let workspace = NSWorkspace::shared_workspace();
+            for id in PHOTO_TYPES {
+                let Some(kind) = content_type(id) else {
+                    answer.send(Err(Error::NotDefault(None))).ok();
+                    continue;
+                };
+                let answer = answer.clone();
+                let done: RcBlock<dyn Fn(*mut NSError)> =
+                    RcBlock::new(move |error: *mut NSError| {
+                        // SAFETY: macOS passes nil, or an NSError that's live while the block runs.
+                        let why = panic::catch_unwind(AssertUnwindSafe(|| {
+                            unsafe { error.as_ref() }.map(|e| e.localized_description().to_string())
+                        }));
+                        answer
+                            .send(match why {
+                                Ok(None) => Ok(()),
+                                Ok(Some(why)) => Err(Error::NotDefault(Some(why))),
+                                Err(_) => Err(Error::NotDefault(None)),
+                            })
+                            .ok();
+                    });
+                // SAFETY: `workspace`, `picha` and `kind` are live.
+                // `-setDefaultApplicationAtURL:toOpenContentType:completionHandler:` (macOS 12)
+                // copies the block, and calls it on a queue of its own once macOS has answered,
+                // which may be after asking the user.
+                unsafe {
+                    let (): () = msg_send![
+                        workspace.as_objc_ptr(),
+                        setDefaultApplicationAtURL: picha.as_objc_ptr(),
+                        toOpenContentType: kind.as_ptr(),
+                        completionHandler: done.as_ptr()
+                    ];
+                }
+            }
+        });
+        answers
+    }
+
+    /// Where Picha's preferences remember that it's asked if photos should open in it.
+    const OFFERED: &str = "OfferedToBeDefaultViewer";
+
+    /// Picha's preferences.
+    fn defaults() -> *mut AnyObject {
+        // SAFETY: `+standardUserDefaults` returns the process's defaults, which live as long as
+        // it does.
+        unsafe { msg_send![class!(NSUserDefaults), standardUserDefaults] }
+    }
+
+    pub fn offered_default() -> bool {
+        let key = NSString::from_str(OFFERED);
+        // SAFETY: the defaults are live, and `-boolForKey:` reads NO for a key that isn't set.
+        let offered: BOOL = unsafe { msg_send![defaults(), boolForKey: key.as_objc_ptr()] };
+        from_objc_bool(offered)
+    }
+
+    pub fn note_offered_default() {
+        let key = NSString::from_str(OFFERED);
+        // SAFETY: the defaults are live, and `-setBool:forKey:` copies the key.
+        unsafe {
+            let (): () = msg_send![defaults(), setBool: objc_bool(true), forKey: key.as_objc_ptr()];
+        }
+    }
+
+    pub fn ask_to_be_default() -> bool {
+        let app = crate::NAME;
+        let dialog = MessageDialog::info(t!("default.question", app = app))
+            .detail(t!("default.detail", app = app))
+            .button(MessageButton::default_action(t!("default.use", app = app)))
+            .button(MessageButton::cancel(t!("default.not_now")));
+        dialog.show() == Some(0)
     }
 
     thread_local! {

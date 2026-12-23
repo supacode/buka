@@ -28,12 +28,14 @@ pub enum Error {
     Export(Option<String>),
     /// A path macOS can't take, as it isn't UTF-8.
     UnfollowablePath,
+    /// macOS didn't make Picha the app photos open in: why, where it said.
+    NotDefault(Option<String>),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Error::Io(why) | Error::Export(Some(why)) => why,
+            Error::Io(why) | Error::Export(Some(why)) | Error::NotDefault(Some(why)) => why,
             Error::NotReady => t!("error.not_ready"),
             Error::NotAPhoto => t!("error.not_a_photo"),
             Error::NoImage => t!("error.no_image"),
@@ -44,6 +46,7 @@ impl fmt::Display for Error {
             Error::ExportFormat => t!("error.export_formats"),
             Error::Export(None) => t!("error.export_unwritten"),
             Error::UnfollowablePath => t!("error.unfollowable_path"),
+            Error::NotDefault(None) => t!("error.not_default"),
         })
     }
 }
@@ -85,6 +88,7 @@ mod tests {
                 Error::UnfollowablePath,
                 "macOS can’t follow this file’s path.",
             ),
+            (Error::NotDefault(None), "macOS didn’t say why."),
         ];
         for (error, words) in said {
             assert_eq!(error.to_string(), words, "{error:?}");
