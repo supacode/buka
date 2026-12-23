@@ -1,0 +1,509 @@
+//! What Photofix asks of AppKit that Rune doesn't offer:
+//!
+//! - its words, in the language macOS runs Photofix in, from the string tables of macOS's own
+//!   apps and frameworks (see `i18n::system`);
+//! - the apps that can open a photo, for Open With;
+//! - printing through another app, as Finder's File > Print does;
+//! - the system's list of recently opened documents, which macOS keeps for Photofix and also
+//!   shows in its Dock menu and in Apple menu > Recent Items;
+//! - the symbols beside the menu bar's items.
+//!
+//! Tests reach macOS only to read words. Printing is written down for the test to read, Open
+//! With offers Preview alone, the recent list is left alone, and the language is English.
+
+#![allow(unsafe_code)]
+
+use std::path::{Path, PathBuf};
+
+use rune_objc::foundation::{NSArray, NSBundle};
+use rune_objc::{AnyObject, NSString, Retained, autoreleasepool, class, msg_send};
+
+use crate::error::Error;
+
+/// What sits beside a menu item's title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Icon {
+    /// An SF Symbol, by name.
+    Symbol(&'static str),
+    /// The icon Finder shows for a file or app.
+    File(PathBuf),
+}
+
+/// An app macOS would open a photo with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Opener {
+    pub path: PathBuf,
+    /// Its name as Finder shows it, in the user's language.
+    pub name: String,
+}
+
+/// The language macOS runs Photofix in, from those its own menus are translated into: the first
+/// of the user's preferred languages that AppKit speaks, as an Apple localization (`de`,
+/// `en_GB`, `zh_CN`).
+pub fn language() -> String {
+    #[cfg(test)]
+    return "en".into();
+    #[cfg(not(test))]
+    autoreleasepool(|| {
+        let Some(appkit) = bundle(APPKIT) else {
+            return "en".into();
+        };
+        // SAFETY: `appkit` is a live NSBundle; both methods return autoreleased NSArrays of
+        // NSStrings, kept while the pool is.
+        let preferred = unsafe {
+            let all: *mut AnyObject = msg_send![appkit.as_objc_ptr(), localizations];
+            let preferred: *mut NSArray = msg_send![
+                class!(NSBundle),
+                preferredLocalizationsFromArray: all,
+                forPreferences: std::ptr::null_mut::<AnyObject>()
+            ];
+            Retained::retain_raw(preferred)
+        };
+        preferred
+            .and_then(|langs| strings(&langs).into_iter().next())
+            .unwrap_or_else(|| "en".into())
+    })
+}
+
+/// AppKit, whose languages are the ones macOS's menus come in.
+#[cfg(not(test))]
+const APPKIT: &str = "/System/Library/Frameworks/AppKit.framework";
+
+/// The string `key` in the table `table` of the app or framework at `bundle`, in `language`, or
+/// `english` where macOS has none.
+pub fn localized(
+    bundle_path: &str,
+    table: &str,
+    key: &str,
+    english: &str,
+    language: &str,
+) -> String {
+    autoreleasepool(|| {
+        let Some(bundle) = bundle(bundle_path) else {
+            return english.to_string();
+        };
+        let (key, value, table) = (
+            NSString::from_str(key),
+            NSString::from_str(english),
+            NSString::from_str(table),
+        );
+        let language = NSString::from_str(language);
+        // SAFETY: `bundle` is a live NSBundle and the rest live NSStrings, as
+        // `-localizedStringForKey:value:table:localizations:` (macOS 13) takes. It returns an
+        // autoreleased NSString, `value` when the table has no such key.
+        let found = unsafe {
+            let languages = NSArray::from_ptrs(&[language.as_objc_ptr()]);
+            let found: *const AnyObject = msg_send![
+                bundle.as_objc_ptr(),
+                localizedStringForKey: key.as_objc_ptr(),
+                value: value.as_objc_ptr(),
+                table: table.as_objc_ptr(),
+                localizations: languages.as_ptr()
+            ];
+            NSString::retain_ptr(found)
+        };
+        found.map_or_else(|| english.to_string(), |s| s.to_string())
+    })
+}
+
+fn bundle(path: &str) -> Option<Retained<NSBundle>> {
+    let path = NSString::from_str(path);
+    // SAFETY: `+bundleWithPath:` returns an autoreleased NSBundle, or nil when there's none.
+    unsafe {
+        let found: *mut NSBundle = msg_send![class!(NSBundle), bundleWithPath: path.as_objc_ptr()];
+        Retained::retain_raw(found)
+    }
+}
+
+/// The strings in an NSArray of NSStrings.
+#[cfg(not(test))]
+fn strings(array: &NSArray) -> Vec<String> {
+    array
+        .to_vec()
+        .into_iter()
+        // SAFETY: the caller's array holds only NSStrings.
+        .filter_map(|s| unsafe { NSString::retain_ptr(Retained::into_raw(s)) })
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// The apps that can open `file`: the default first, then the rest by name. Photofix isn't
+/// among them.
+pub fn openers(file: &Path) -> Vec<Opener> {
+    #[cfg(test)]
+    {
+        let _ = file;
+        vec![Opener {
+            path: super::apps::PREVIEW.into(),
+            name: "Preview".into(),
+        }]
+    }
+    #[cfg(not(test))]
+    os::openers(file)
+}
+
+/// Asks the app bundle at `app` to print `file`: it opens the file and shows its Print dialog.
+pub fn print_with(app: &Path, file: &Path) -> Result<(), Error> {
+    #[cfg(not(test))]
+    return os::print_with(app, file);
+    #[cfg(test)]
+    {
+        PRINTED.with(|p| p.borrow_mut().push((app.to_path_buf(), file.to_path_buf())));
+        Ok(())
+    }
+}
+
+/// The files in Photofix's recent documents, newest first.
+pub fn recent() -> Vec<PathBuf> {
+    #[cfg(not(test))]
+    return os::recent();
+    #[cfg(test)]
+    Vec::new()
+}
+
+/// Puts `path` at the top of Photofix's recent documents.
+pub fn note_recent(path: &Path) {
+    #[cfg(not(test))]
+    os::note_recent(path);
+    #[cfg(test)]
+    let _ = path;
+}
+
+/// Empties Photofix's recent documents.
+pub fn clear_recent() {
+    #[cfg(not(test))]
+    os::clear_recent();
+}
+
+/// Says which icon goes beside each menu item, by its title. Rune doesn't put icons on menu
+/// items, and makes the items afresh each time the app sets the menu bar, so they're put on as
+/// a menu opens, once `watch_menus` has been called.
+pub fn set_menu_icons(icons: Vec<(String, Icon)>) {
+    #[cfg(not(test))]
+    os::ICONS.with(|i| {
+        *i.borrow_mut() = icons
+            .into_iter()
+            .map(|(title, icon)| (os::key(&title), icon))
+            .collect();
+    });
+    #[cfg(test)]
+    let _ = icons;
+}
+
+/// Starts putting icons on the menu bar's items as its menus open.
+pub fn watch_menus() {
+    #[cfg(not(test))]
+    os::watch_menus();
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What each test asked to print, and with which app.
+    pub static PRINTED: std::cell::RefCell<Vec<(PathBuf, PathBuf)>> = const {
+        std::cell::RefCell::new(Vec::new())
+    };
+}
+
+#[cfg(not(test))]
+mod os {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::ffi::c_int;
+    use std::path::{Path, PathBuf};
+    use std::ptr::{self, NonNull};
+
+    use rune_objc::app_kit::{
+        NSApplication, NSImage, NSMenu, NSMenuDidBeginTrackingNotification, NSWorkspace,
+        NSWorkspaceOpenConfiguration,
+    };
+    use rune_objc::foundation::{NSArray, NSNotification, NSNotificationCenter, NSURL};
+    use rune_objc::{
+        AnyObject, NSSize, NSString, RcBlock, Retained, autoreleasepool, class, msg_send, objc_bool,
+    };
+
+    use super::{Icon, Opener};
+    use crate::error::Error;
+    use crate::i18n::{self, key};
+
+    unsafe extern "C" {
+        fn pthread_main_np() -> c_int;
+    }
+
+    fn on_main_thread() -> bool {
+        // SAFETY: `pthread_main_np` only reads the calling thread's identity.
+        unsafe { pthread_main_np() != 0 }
+    }
+
+    fn file_url(path: &Path) -> Option<Retained<NSURL>> {
+        Some(NSURL::file_url_with_path(&NSString::from_str(
+            path.to_str()?,
+        )))
+    }
+
+    fn url_path(url: &NSURL) -> Option<PathBuf> {
+        url.path().map(|path| PathBuf::from(path.to_string()))
+    }
+
+    pub fn openers(file: &Path) -> Vec<Opener> {
+        let Some(url) = file_url(file) else {
+            return Vec::new();
+        };
+        autoreleasepool(|| {
+            let workspace = NSWorkspace::shared_workspace();
+            // SAFETY: `workspace` and `url` are live. `-URLForApplicationToOpenURL:` returns an
+            // autoreleased NSURL or nil, and `-URLsForApplicationsToOpenURL:` (macOS 12) an
+            // autoreleased NSArray of NSURLs.
+            let (default, all) = unsafe {
+                let default: *mut NSURL = msg_send![
+                    workspace.as_objc_ptr(),
+                    URLForApplicationToOpenURL: url.as_objc_ptr()
+                ];
+                let all: *mut NSArray = msg_send![
+                    workspace.as_objc_ptr(),
+                    URLsForApplicationsToOpenURL: url.as_objc_ptr()
+                ];
+                (Retained::retain_raw(default), Retained::retain_raw(all))
+            };
+            let default = default.as_deref().and_then(url_path);
+            let mine = std::env::current_exe().ok();
+            let mut apps: Vec<Opener> = all
+                .map(|all| all.to_vec())
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|url| {
+                    // SAFETY: every element is an NSURL.
+                    let url: Retained<NSURL> = unsafe { url.cast() };
+                    url_path(&url)
+                })
+                .filter(|app| !mine.as_ref().is_some_and(|me| me.starts_with(app)))
+                .map(|path| Opener {
+                    name: display_name(&path),
+                    path,
+                })
+                .collect();
+            apps.sort_by(|a, b| {
+                let first = |app: &Opener| Some(&app.path) != default.as_ref();
+                (first(a), a.name.to_lowercase()).cmp(&(first(b), b.name.to_lowercase()))
+            });
+            apps.dedup_by(|a, b| a.path == b.path);
+            apps
+        })
+    }
+
+    /// The name Finder shows for the app at `path`, in the user's language.
+    fn display_name(path: &Path) -> String {
+        let fallback = || {
+            path.file_stem()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        };
+        let Some(text) = path.to_str() else {
+            return fallback();
+        };
+        let text = NSString::from_str(text);
+        // SAFETY: `+defaultManager` is the process's file manager, and `-displayNameAtPath:`
+        // returns an autoreleased NSString.
+        let name = unsafe {
+            let manager: *mut AnyObject = msg_send![class!(NSFileManager), defaultManager];
+            let name: *const AnyObject = msg_send![manager, displayNameAtPath: text.as_objc_ptr()];
+            NSString::retain_ptr(name)
+        };
+        let name = name.map_or_else(fallback, |n| n.to_string());
+        name.strip_suffix(".app")
+            .map_or(name.clone(), str::to_string)
+    }
+
+    pub fn print_with(app: &Path, file: &Path) -> Result<(), Error> {
+        let (Some(app), Some(file)) = (file_url(app), file_url(file)) else {
+            return Err(Error::UnfollowablePath);
+        };
+        let workspace = NSWorkspace::shared_workspace();
+        let configuration = NSWorkspaceOpenConfiguration::configuration();
+        // SAFETY: `configuration` is a live NSWorkspaceOpenConfiguration, which has had
+        // `forPrinting` since macOS 10.15, and `files` holds only the live NSURL `file`. No
+        // completion handler is passed.
+        unsafe {
+            let (): () = msg_send![configuration.as_objc_ptr(), setForPrinting: objc_bool(true)];
+            let files = NSArray::from_ptrs(&[file.as_objc_ptr()]);
+            workspace.open_urls_with_application(&files, &app, &configuration, None);
+        }
+        Ok(())
+    }
+
+    /// AppKit's document controller, which keeps the recent list. Like the rest of AppKit, it's
+    /// only to be used from the main thread, where Rune runs the app; elsewhere this is `None`.
+    fn documents() -> Option<*mut AnyObject> {
+        if !on_main_thread() {
+            return None;
+        }
+        // SAFETY: `+[NSDocumentController sharedDocumentController]` makes or returns the
+        // process's controller, which lives as long as the process.
+        let controller: *mut AnyObject =
+            unsafe { msg_send![class!(NSDocumentController), sharedDocumentController] };
+        (!controller.is_null()).then_some(controller)
+    }
+
+    pub fn recent() -> Vec<PathBuf> {
+        let Some(controller) = documents() else {
+            return Vec::new();
+        };
+        autoreleasepool(|| {
+            // SAFETY: `controller` is live, and `recentDocumentURLs` returns an autoreleased
+            // NSArray of NSURLs, which `retain_raw` keeps.
+            let Some(urls) = (unsafe {
+                let urls: *mut NSArray = msg_send![controller, recentDocumentURLs];
+                Retained::retain_raw(urls)
+            }) else {
+                return Vec::new();
+            };
+            urls.to_vec()
+                .into_iter()
+                .filter_map(|url| {
+                    // SAFETY: every element of `recentDocumentURLs` is an NSURL.
+                    let url: Retained<NSURL> = unsafe { url.cast() };
+                    url_path(&url)
+                })
+                .collect()
+        })
+    }
+
+    pub fn note_recent(path: &Path) {
+        if let (Some(controller), Some(url)) = (documents(), file_url(path)) {
+            // SAFETY: both are live, and `noteNewRecentDocumentURL:` takes a file URL.
+            unsafe {
+                let (): () = msg_send![controller, noteNewRecentDocumentURL: url.as_objc_ptr()];
+            }
+        }
+    }
+
+    pub fn clear_recent() {
+        if let Some(controller) = documents() {
+            // SAFETY: `controller` is live; the sender is unused and may be nil.
+            unsafe {
+                let (): () =
+                    msg_send![controller, clearRecentDocuments: ptr::null_mut::<AnyObject>()];
+            }
+        }
+    }
+
+    thread_local! {
+        /// The icon for each menu item, by title. Only the main thread, where menus open, reads
+        /// and writes it.
+        pub static ICONS: RefCell<HashMap<String, Icon>> = RefCell::new(HashMap::new());
+    }
+
+    pub fn watch_menus() {
+        if !on_main_thread() {
+            return;
+        }
+        let block = RcBlock::new(move |_: NonNull<NSNotification>| {
+            if std::panic::catch_unwind(decorate).is_err() {
+                eprintln!("Photofix: putting icons on the menu bar failed");
+            }
+        });
+        let center = NSNotificationCenter::default_center();
+        autoreleasepool(|| {
+            // SAFETY: the name is AppKit's constant NSString. The menu bar posts it on the main
+            // thread as a menu opens, before it shows; `block` touches only main-thread state
+            // and catches panics. The center copies `block`, and Photofix watches for as long as
+            // it runs, so the observer token is never handed back.
+            unsafe {
+                let name = NSString::retain_ptr(NSMenuDidBeginTrackingNotification);
+                let token = center.add_observer_for_name(name.as_ref(), None, None, &block);
+                std::mem::forget(token);
+            }
+        });
+    }
+
+    /// A menu item's title as the icons are looked up by. AppKit turns some spaces into others
+    /// (German's no-break space before "…"), so any run of them counts as one plain space.
+    pub fn key(title: &str) -> String {
+        title.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// Puts the icons on the items of every menu in the menu bar, as their titles say, and the
+    /// app menu's last English words into the language Photofix runs in.
+    fn decorate() {
+        autoreleasepool(|| {
+            // SAFETY: on the main thread, where the menu bar posts its notification.
+            let app = unsafe { NSApplication::shared_application() };
+            if let Some(bar) = app.main_menu() {
+                if let Some(first) = bar.item_at_index(0).and_then(|item| item.submenu()) {
+                    translate_app_menu(&first);
+                }
+                ICONS.with(|icons| decorate_menu(&bar, &icons.borrow()));
+            }
+        });
+    }
+
+    /// Rune names About, Hide and Quit in the app menu in Photofix's language, but leaves
+    /// Services, Hide Others and Show All as AppKit made them, in English.
+    fn translate_app_menu(menu: &NSMenu) {
+        let english = [
+            ("Services", key!("menu.services")),
+            ("Hide Others", key!("menu.hide_others")),
+            ("Show All", key!("menu.show_all")),
+        ];
+        for i in 0..menu.number_of_items() {
+            let Some(item) = menu.item_at_index(i) else {
+                continue;
+            };
+            let title = item.title().to_string();
+            if let Some((_, word)) = english.iter().find(|(e, _)| *e == title) {
+                item.set_title(&NSString::from_str(i18n::text(*word)));
+            }
+        }
+    }
+
+    fn decorate_menu(menu: &NSMenu, icons: &HashMap<String, Icon>) {
+        for i in 0..menu.number_of_items() {
+            let Some(item) = menu.item_at_index(i) else {
+                continue;
+            };
+            if let Some(icon) = icons.get(&key(&item.title().to_string()))
+                && let Some(image) = image(icon)
+            {
+                item.set_image(Some(&image));
+            }
+            if let Some(submenu) = item.submenu() {
+                decorate_menu(&submenu, icons);
+            }
+        }
+    }
+
+    fn image(icon: &Icon) -> Option<Retained<NSImage>> {
+        match icon {
+            Icon::Symbol(name) => {
+                let name = NSString::from_str(name);
+                // SAFETY: `+imageWithSystemSymbolName:accessibilityDescription:` (macOS 11)
+                // returns an autoreleased NSImage, or nil for a name it doesn't know.
+                unsafe {
+                    let image: *mut NSImage = msg_send![
+                        class!(NSImage),
+                        imageWithSystemSymbolName: name.as_objc_ptr(),
+                        accessibilityDescription: ptr::null_mut::<AnyObject>()
+                    ];
+                    Retained::retain_raw(image)
+                }
+            }
+            Icon::File(path) => {
+                let path = NSString::from_str(path.to_str()?);
+                let workspace = NSWorkspace::shared_workspace();
+                // SAFETY: `-iconForFile:` returns an autoreleased NSImage, which is sized to a
+                // menu item's 16 points.
+                unsafe {
+                    let image: *mut NSImage =
+                        msg_send![workspace.as_objc_ptr(), iconForFile: path.as_objc_ptr()];
+                    let image = Retained::retain_raw(image)?;
+                    let (): () = msg_send![
+                        image.as_objc_ptr(),
+                        setSize: NSSize {
+                            width: 16.0,
+                            height: 16.0
+                        }
+                    ];
+                    Some(image)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="760" gradientUnits="userSpaceOnUse"><stop stop-color="#2F86EA"/><stop offset="1" stop-color="#A9DCFC"/></linearGradient>
+    <linearGradient id="sun" x1="640" y1="210" x2="820" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE68C"/><stop offset="1" stop-color="#FFBE33"/></linearGradient>
+    <linearGradient id="peak" x1="0" y1="380" x2="0" y2="780" gradientUnits="userSpaceOnUse"><stop stop-color="#5279C4"/><stop offset="1" stop-color="#3A5FA8"/></linearGradient>
+    <linearGradient id="hill" x1="80" y1="620" x2="700" y2="1024" gradientUnits="userSpaceOnUse"><stop stop-color="#47DF63"/><stop offset="0.5" stop-color="#22B95A"/><stop offset="1" stop-color="#0B9A4D"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <circle cx="736" cy="300" r="104" fill="url(#sun)"/>
+  <path d="M470 800L736 520Q760 496 784 520L1080 830Z" fill="#7398D8"/>
+  <path d="M-40 800L322 404Q352 372 382 404L760 800Z" fill="url(#peak)"/>
+  <path d="M277 453L322 404Q352 372 382 404L427 453L398 437L370 462L346 434L318 462Z" fill="#F4F7FC"/>
+  <path d="M0 704C210 620 400 650 590 724S900 800 1024 716V1024H0Z" fill="url(#hill)"/>
+  <path d="M0 872C300 778 640 806 1024 886V1024H0Z" fill="#0E9549"/>
+</svg>

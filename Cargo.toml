@@ -1,0 +1,24 @@
+[package]
+name = "photofix"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019", features = ["native-file-dialog"] }
+# macOS's own APIs: ImageIO for HEIC, AppKit for printing and recent documents. Rune already
+# builds it, with these features.
+rune-objc = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019", features = ["app-kit", "foundation"] }
+# The window's words, from the catalogs in `locales/`, compiled in by `build.rs`.
+rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019" }
+# Reads `locales/system.json`, where macOS keeps the words it already translates.
+rune-json = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019" }
+
+[build-dependencies]
+rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019", default-features = false, features = ["codegen"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1

@@ -1,0 +1,125 @@
+{
+  "bundles": {
+    "appkit": "/System/Library/Frameworks/AppKit.framework",
+    "font_book": "/System/Applications/Font Book.app",
+    "preview": "/System/Applications/Preview.app",
+    "quicktime": "/System/Applications/QuickTime Player.app",
+    "textedit": "/System/Applications/TextEdit.app"
+  },
+
+  "words": [
+    {
+      "bundle": "preview",
+      "table": "MainMenu",
+      "keys": {
+        "menu.file": "81.title",
+        "menu.open": "72.title",
+        "menu.open_recent": "124.title",
+        "menu.clear_menu": "126.title",
+        "menu.move_to_trash": "XbW-Ro-j16.title",
+        "menu.import_from_camera": "vqd-ts-dfQ.title",
+        "menu.import_from_scanner": "656.title",
+        "menu.take_screenshot": "V8s-FO-J3b.title",
+        "menu.export_as_pdf": "7qi-AO-vQ6.title",
+        "menu.print": "78.title",
+
+        "menu.edit": "163.title",
+        "menu.undo": "158.title",
+        "menu.redo": "173.title",
+        "menu.cut": "160.title",
+        "menu.copy": "157.title",
+        "menu.paste": "171.title",
+        "menu.select_all": "172.title",
+
+        "menu.view": "214.title",
+        "menu.hide_sidebar": "709.title",
+        "menu.thumbnails": "711.title",
+        "menu.contact_sheet": "713.title",
+        "menu.actual_size": "216.title",
+        "menu.zoom_to_fit": "487.title",
+        "menu.zoom_in": "217.title",
+        "menu.zoom_out": "220.title",
+        "menu.slideshow": "7kP-vp-aXo.title",
+
+        "menu.window": "19.title",
+        "menu.minimize": "23.title",
+        "menu.zoom": "203.title",
+        "menu.close_window": "73.title",
+        "menu.bring_all_to_front": "5.title",
+
+        "menu.services": "130.title",
+        "menu.hide_others": "145.title",
+        "menu.show_all": "150.title"
+      }
+    },
+    {
+      "bundle": "preview",
+      "table": "Localizable",
+      "keys": {
+        "menu.export": "Export...",
+        "menu.share": "Share..."
+      }
+    },
+    {
+      "bundle": "font_book",
+      "table": "MainMenu",
+      "keys": {
+        "menu.show_in_finder": "mainMenu-showInFinder"
+      }
+    },
+    {
+      "bundle": "appkit",
+      "table": "MenuCommands",
+      "keys": {
+        "menu.open_with": "Open With",
+        "menu.enter_full_screen": "Enter Full Screen",
+        "menu.exit_full_screen": "Exit Full Screen"
+      }
+    },
+    {
+      "bundle": "appkit",
+      "table": "Toolbar",
+      "keys": {
+        "menu.hide_toolbar": "Hide Toolbar",
+        "menu.show_toolbar": "Show Toolbar"
+      }
+    },
+    {
+      "bundle": "appkit",
+      "table": "DictationManager",
+      "keys": {
+        "menu.start_dictation": "Start Dictation…"
+      }
+    },
+    {
+      "bundle": "appkit",
+      "table": "InputManager",
+      "keys": {
+        "menu.emoji_and_symbols": "Emoji & Symbols"
+      }
+    }
+  ],
+
+  "app_menu": [
+    {
+      "bundle": "textedit",
+      "table": "Edit",
+      "name": "TextEdit",
+      "keys": {
+        "menu.about": "25.title",
+        "menu.hide": "505.title",
+        "menu.quit": "508.title"
+      }
+    },
+    {
+      "bundle": "quicktime",
+      "table": "MainMenu",
+      "name": "QuickTime Player",
+      "keys": {
+        "menu.about": "58.title",
+        "menu.hide": "134.title",
+        "menu.quit": "136.title"
+      }
+    }
+  ]
+}

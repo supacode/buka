@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="760" gradientUnits="userSpaceOnUse"><stop stop-color="#141B2E"/><stop offset="1" stop-color="#2D3E6B"/></linearGradient>
+    <linearGradient id="moon" x1="660" y1="220" x2="810" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#F7F0D8"/><stop offset="1" stop-color="#DDD0A6"/></linearGradient>
+    <linearGradient id="peak" x1="0" y1="380" x2="0" y2="780" gradientUnits="userSpaceOnUse"><stop stop-color="#3D5689"/><stop offset="1" stop-color="#2A4070"/></linearGradient>
+    <linearGradient id="hill" x1="80" y1="620" x2="700" y2="1024" gradientUnits="userSpaceOnUse"><stop stop-color="#2AA347"/><stop offset="0.5" stop-color="#147F3B"/><stop offset="1" stop-color="#075F2D"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <g fill="#E8ECF7">
+    <circle cx="170" cy="176" r="7"/>
+    <circle cx="330" cy="262" r="5"/>
+    <circle cx="500" cy="150" r="6"/>
+    <circle cx="560" cy="330" r="4"/>
+    <circle cx="912" cy="148" r="5"/>
+    <circle cx="96" cy="372" r="4"/>
+  </g>
+  <circle cx="736" cy="300" r="96" fill="url(#moon)"/>
+  <path d="M470 800L736 520Q760 496 784 520L1080 830Z" fill="#3B5486"/>
+  <path d="M-40 800L322 404Q352 372 382 404L760 800Z" fill="url(#peak)"/>
+  <path d="M277 453L322 404Q352 372 382 404L427 453L398 437L370 462L346 434L318 462Z" fill="#C9D3E8"/>
+  <path d="M0 704C210 620 400 650 590 724S900 800 1024 716V1024H0Z" fill="url(#hill)"/>
+  <path d="M0 872C300 778 640 806 1024 886V1024H0Z" fill="#06532A"/>
+</svg>

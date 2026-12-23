@@ -1,0 +1,98 @@
+//! Opening photos: at launch, from the Open dialog, dropped on the window or handed over by
+//! macOS; and those that won't open.
+
+use super::{Scratch, Window};
+
+#[test]
+fn with_no_photo_it_offers_to_open_one() {
+    let w = Window::open(None);
+    assert!(w.shows("open"));
+    assert!(!w.shows("photo"));
+    assert!(!w.shows("dock"));
+}
+
+#[test]
+fn a_photo_named_at_launch_fills_the_window() {
+    let dir = Scratch::new("launch");
+    let w = Window::open(Some(dir.photo("sunset.png", 40, 30)));
+    assert_eq!(w.size(), Some([40, 30]));
+    assert!(w.shows("photo"));
+    assert!(!w.shows("open"));
+}
+
+#[test]
+fn the_open_button_asks_for_a_photo_and_shows_the_one_picked() {
+    let dir = Scratch::new("dialog");
+    let path = dir.photo("lake.png", 12, 20);
+    let mut w = Window::open(None);
+    w.rt.click("open");
+    w.rt.frame(1.0 / 60.0);
+    let (_, options) = w.rt.file_dialog().expect("an Open dialog");
+    assert_eq!(
+        options.title, "Open",
+        "the dialog takes macOS's word for it"
+    );
+    w.rt.resolve_file_dialog(Some(path)).unwrap();
+    w.settle();
+    assert_eq!(w.size(), Some([12, 20]));
+    assert!(w.shows("photo"));
+}
+
+#[test]
+fn a_photo_dropped_on_the_window_replaces_the_one_open() {
+    let dir = Scratch::new("drop");
+    let mut w = Window::open(Some(dir.photo("first.png", 10, 10)));
+    let second = dir.photo("second.png", 30, 5);
+    let at = w.rt.find("window");
+
+    w.rt.drag_files(vec![second.clone()], at);
+    w.rt.frame(1.0 / 60.0);
+    assert!(w.shows("drop-ring"), "the window lights up under the drag");
+
+    w.drop_on(second);
+    assert!(!w.shows("drop-ring"));
+    assert_eq!(w.size(), Some([30, 5]));
+}
+
+#[test]
+fn files_that_arent_photos_are_not_taken() {
+    let mut w = Window::open(None);
+    w.drop_on("notes.txt".into());
+    assert_eq!(w.showing(), None);
+    assert!(w.shows("open"));
+}
+
+#[test]
+fn a_photo_that_wont_decode_says_so() {
+    let dir = Scratch::new("broken");
+    let w = Window::open(Some(dir.file("broken.jpg", b"not a photo")));
+    assert!(w.shows("failed"));
+    assert!(!w.shows("photo"));
+}
+
+#[test]
+fn a_heic_photo_opens_upright() {
+    let dir = Scratch::new("heic");
+    // Taken with the phone on its side: stored 64 wide, shown 64 tall.
+    let w = Window::open(Some(dir.heic("IMG_0001.HEIC", 64, 48, 6)));
+    assert!(w.shows("photo"));
+    assert_eq!(w.size(), Some([48, 64]));
+}
+
+#[test]
+fn a_heic_that_isnt_one_says_so() {
+    let dir = Scratch::new("heic-broken");
+    let w = Window::open(Some(dir.file("broken.heic", b"not a photo")));
+    assert!(w.shows("failed"));
+}
+
+#[test]
+fn photos_macos_hands_over_are_opened() {
+    let dir = Scratch::new("handed");
+    let (a, b) = (dir.photo("a.png", 8, 8), dir.photo("b.png", 8, 8));
+    let mut w = Window::open(None);
+    w.rt.update(|s, tx| s.open_files(&[a, b], tx));
+    w.settle();
+    assert_eq!(w.showing().as_deref(), Some("a.png"));
+    assert_eq!(w.place(), Some((1, 2)));
+}
