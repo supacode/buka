@@ -158,7 +158,8 @@ The bundle's `Info.plist` is `assets/Info.plist`; the script fills in the versio
 ## Releasing
 
 `.github/workflows/release.yml` builds the app for sharing. Set the version in `Cargo.toml`,
-commit it, and push a tag for it:
+commit and push it, then either publish a release for it on GitHub's Releases page, with a new
+tag `v0.2.0`, or push the tag yourself:
 
 ```bash
 git tag v0.2.0
@@ -167,9 +168,13 @@ git push origin v0.2.0
 
 On a Mac in GitHub Actions, with Xcode for the dark icon, it builds the app for Apple silicon and
 Intel Macs, signs it with a Developer ID, has Apple notarize it, and attaches
-`Picha-0.2.0-mac.zip` to a draft release; look the draft over, then publish it. A tag that doesn't
-match `Cargo.toml`'s version fails. Run the workflow from the Actions tab instead to build without
-a release: the zip is kept with the run.
+`Picha-0.2.0-mac.zip` to the tag's release, beside the source code GitHub attaches to every
+release. It takes a few minutes after the release is published. A pushed tag with no release gets
+a draft one; look it over, then publish it. A tag that doesn't match `Cargo.toml`'s version fails.
+
+From the Actions tab, Run workflow builds again: given a tag, it attaches the app to that tag's
+release, replacing the one there, as when the build after publishing failed; without one, it just
+builds the branch, and keeps the zip with the run.
 
 Signing and notarizing need a membership of the Apple Developer Program, and these repository
 secrets (Settings > Secrets and variables > Actions):

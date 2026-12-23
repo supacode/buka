@@ -1,17 +1,25 @@
 # Builds Picha.app for Apple silicon and Intel Macs, signs it with a Developer ID, has Apple
-# notarize it, and attaches it to a draft GitHub release. README.md's "Releasing" says how to run
-# it, and which secrets it needs; without them the app is signed ad hoc and isn't notarized.
+# notarize it, and attaches it to the GitHub release for its tag, drafting one if there's none.
+# README.md's "Releasing" says how to run it, and which secrets it needs; without them the app is
+# signed ad hoc and isn't notarized.
 name: Release
 
 on:
-  # A tag for the version in Cargo.toml, v0.2.0 for 0.2.0: builds it and drafts its release.
+  # A tag for the version in Cargo.toml, v0.2.0 for 0.2.0, pushed or made with a release on
+  # GitHub's Releases page.
   push:
     tags: ["v*"]
-  # Run from the Actions tab: just builds, and keeps the zip with the run.
+  # Run from the Actions tab: builds a tag and attaches the app to its release, or just builds
+  # the branch and keeps the zip with the run.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build and attach the app to its release (v0.2.0); leave empty to just build"
+        required: false
+        default: ""
 
 permissions:
-  contents: write # to draft the release
+  contents: write # to attach the app to the release
 
 defaults:
   run:
@@ -23,17 +31,21 @@ jobs:
     # assets/Picha.icon. The Intel half of the program is cross-compiled.
     runs-on: macos-26
     timeout-minutes: 60
+    env:
+      # The tag being released: pushed, or asked for in the Actions tab. Empty to just build.
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ env.TAG }}
           persist-credentials: false
 
       - name: Read the version
         id: version
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
-            echo "::error::The tag $GITHUB_REF_NAME doesn't match Cargo.toml's version, $version: tag it v$version."
+          if [[ -n $TAG && $TAG != "v$version" ]]; then
+            echo "::error::The tag $TAG doesn't match Cargo.toml's version, $version: tag it v$version."
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -134,12 +146,18 @@ jobs:
           path: dist/${{ steps.version.outputs.zip }}
           if-no-files-found: error
 
-      # A draft, to look over and publish by hand.
-      - name: Draft the release
-        if: github.ref_type == 'tag'
+      # Onto the tag's release, made on GitHub's Releases page, replacing an app attached before;
+      # or onto a draft of one, to look over and publish by hand.
+      - name: Attach it to the release
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          ZIP: dist/${{ steps.version.outputs.zip }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "dist/${{ steps.version.outputs.zip }}" \
-            --draft --title "Picha ${{ steps.version.outputs.version }}" --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --verify-tag --draft \
+              --title "Picha ${{ steps.version.outputs.version }}" --generate-notes
+          fi
