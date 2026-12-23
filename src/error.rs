@@ -1,4 +1,4 @@
-//! What can go wrong, as Photofix says it: each in the language it runs in, from the catalogs.
+//! What can go wrong, as Picha says it: each in the language it runs in, from the catalogs.
 
 use std::fmt;
 use std::io;
@@ -22,7 +22,7 @@ pub enum Error {
     /// ImageIO couldn't rewrite the photo.
     Unconverted,
     OutOfMemory,
-    /// Export was asked for a format Photofix doesn't write.
+    /// Export was asked for a format Picha doesn't write.
     ExportFormat,
     /// `sips` didn't write the copy: its last words, where it had any.
     Export(Option<String>),
@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn each_error_is_said_in_the_catalogs_words() {
         let said = [
-            (Error::NotReady, "Photofix isn’t ready yet."),
+            (Error::NotReady, "Picha isn’t ready yet."),
             (Error::NotAPhoto, "This isn’t a photo macOS can read."),
             (Error::NoImage, "This file holds no image."),
             (
@@ -78,7 +78,7 @@ mod tests {
             (Error::OutOfMemory, "Out of memory."),
             (
                 Error::ExportFormat,
-                "Photofix exports JPEG, HEIC, PNG, TIFF and PDF.",
+                "Picha exports JPEG, HEIC, PNG, TIFF and PDF.",
             ),
             (Error::Export(None), "macOS couldn’t write it."),
             (

@@ -1,6 +1,6 @@
-# Photofix
+# Picha
 
-Photofix is a minimal, native photo viewer for macOS, written in Rust with
+Picha is a minimal, native photo viewer for macOS, written in Rust with
 [Rune](https://github.com/anomalyco/rune).
 
 - Open a photo with File > Open… (⌘O) or Open Recent, by dropping it on the window or its Dock
@@ -8,6 +8,9 @@ Photofix is a minimal, native photo viewer for macOS, written in Rust with
 - Step through the other photos in the same folder, in Finder's order, with the arrow keys or the
   frosted dock along the bottom of the window. The photos either side decode ahead, so each step
   shows at once.
+- Drop a folder on the window to step through its photos from the first, or drop several photos
+  and folders together to step through just those, in the order they came, with each folder's
+  photos in its place. The thumbnails, contact sheet and slideshow show the same photos.
 - Zoom with the dock's − and + buttons, ⌘− and ⌘+ (or ⌘=), a pinch, or Control and the scroll
   wheel; scroll or drag a zoomed photo to move it about. A double tap with two fingers shows the
   photo at its actual size, and another fits it again. Each photo opens fitted.
@@ -15,13 +18,12 @@ Photofix is a minimal, native photo viewer for macOS, written in Rust with
 - JPEG, PNG, GIF, WebP, BMP, and HEIC and HEIF as iPhones take them, decoded off the UI thread and
   turned upright by their EXIF orientation. macOS's ImageIO reads HEIC, and makes the thumbnails
   (`src/platform/imageio.rs`); Rune decodes the rest.
-- Each step slides: the next photo comes in from the right as the one before leaves to the left,
-  and the photo before comes in from the left; a thumbnail clicked in the sidebar slides in from
-  its side too. A photo opened anew, or picked from the contact sheet, is simply there.
+- Each photo is simply there in place of the one before, however it's reached: nothing slides,
+  fades or morphs, in the slideshow either.
 
 ## The File menu
 
-It's laid out like Preview's, but Photofix only views photos: the rest of the menu hands the photo
+It's laid out like Preview's, but Picha only views photos: the rest of the menu hands the photo
 to macOS, or to the macOS app that does the job (`src/menu.rs`).
 
 | Item | Handed to |
@@ -29,14 +31,16 @@ to macOS, or to the macOS app that does the job (`src/menu.rs`).
 | Open Recent | macOS's recent documents, which also fill the Dock menu and Apple menu > Recent Items |
 | Open With | the apps that open the photo, as Finder lists them: Preview for editing, saving, duplicating and reverting |
 | Show in Finder | Finder, for renaming, moving and tagging |
-| Move to Trash ⌘⌫ | the Trash; Photofix then shows the next photo |
+| Move to Trash ⌘⌫ | the Trash; Picha then shows the next photo |
 | Import from Camera…, Import from Scanner… | Image Capture |
 | Take Screenshot | Screenshot (the ⇧⌘5 tool) |
 | Export…, Export as PDF… | a Save panel, then `sips`, as JPEG, HEIC, PNG, TIFF or PDF |
 | Share… | the share sheet: AirDrop, Mail, Messages and the rest |
 | Print… ⌘P | Preview's Print dialog, as Finder's File > Print does |
 
-Close Window (⌘W) is in the standard Window menu.
+Close Window (⌘W) is in the standard Window menu. The standard Edit menu leaves out Emoji &
+Symbols (⌃⌘Space), which AppKit and Rune put in every app's: Picha has nothing to type into
+(`src/platform/appkit.rs`).
 
 ## The View menu
 
@@ -50,39 +54,41 @@ Preview's View menu, as much of it as applies to a photo (`src/menu.rs`, `src/zo
 | Actual Size ⌘0 | a point to a pixel |
 | Zoom to Fit ⌘9 | the whole photo, as large as fits, as each photo opens |
 | Zoom In ⌘+, Zoom Out ⌘− | about the middle, two steps doubling or halving the photo; the dock has both too |
-| Hide Toolbar ⌥⌘T | hides the dock (Photofix's toolbar), and Show Toolbar brings it back |
+| Hide Toolbar ⌥⌘T | hides the dock (Picha's toolbar), and Show Toolbar brings it back |
 | Slideshow ⇧⌘F | full screen, each photo for four seconds, round again after the last, until Escape |
 | Enter Full Screen ⌃⌘F | full screen, and Exit Full Screen back |
 
 The thumbnails are made by ImageIO, which uses the small copy a camera stores in the file where
 there is one, a few at a time on threads of their own and those nearest the photo on screen first.
 
-Preview's other View items are left out: tabs (Photofix has one window); Table of Contents,
+Preview's other View items are left out: tabs (Picha has one window); Table of Contents,
 Highlights and Notes, Bookmarks, and the page layouts, which are for PDFs; Soft Proof with Profile
 and Show Image Background, for print and transparent images; and Zoom to Selection, Show Markup
-Toolbar and Customize Toolbar, which need a selection, markup and a toolbar Photofix doesn't have.
+Toolbar and Customize Toolbar, which need a selection, markup and a toolbar Picha doesn't have.
 
 ## Symbols and words
 
 Each item has a symbol beside it, as macOS 26's own menus do, but for Hide Toolbar, which has
 none in Preview either. AppKit gives the standard items theirs; Rune has no way to give an item
-one, so Photofix puts its own on as a menu opens. Open Recent and Open With show each file's and
+one, so Picha puts its own on as a menu opens. Open Recent and Open With show each file's and
 app's icon.
 
 ### In the Mac's language
 
-The whole menu bar reads in the language macOS runs Photofix in (System Settings > General >
-Language & Region, where Photofix can also be given a language of its own). Its words aren't
-Photofix's: each is macOS's, read from the app or framework that has the same item, mostly
+The whole menu bar reads in the language macOS runs Picha in (System Settings > General >
+Language & Region, where Picha can also be given a language of its own). Its words aren't
+Picha's: each is macOS's, read from the app or framework that has the same item, mostly
 Preview, so they match the rest of the Mac in each of the 40 or so languages it's translated
 into. `locales/system.json` lists where each word is found, and `src/i18n/system.rs` reads them.
-About, Hide and Quit Photofix come from macOS apps whose names it never translates, with the name
-swapped. Where macOS has no word, or doesn't speak the language, the word comes from Photofix's
-own catalog.
+About, Hide and Quit Picha come from macOS's own apps, with the name swapped: mostly TextEdit
+and QuickTime Player, whose names it doesn't translate. Where a language puts an ending on the
+name, the app is one whose name takes the same ending as Picha's, or whose item leaves the name
+as it is: Image Capture in Turkish ("Picha’yı Gizle"), Contacts in Croatian and Hungarian. Where
+macOS has no word, or doesn't speak the language, the word comes from Picha's own catalog.
 
-### Photofix's own words
+### Picha's own words
 
-Everything else Photofix says — the empty window, the dock's labels, notices and errors — is in
+Everything else Picha says — the empty window, the dock's labels, notices and errors — is in
 `locales/app/en.json`, one key to each message, with `{{name}}`-style placeholders. Code names a
 message by its key, `t!("dock.next")` or `t!("dock.position", at = 3, count = 12)`; `build.rs`
 compiles the catalogs into the program, so a key the catalog doesn't have fails the build.
@@ -103,7 +109,7 @@ English, and `cargo test` checks that each catalog has only English's keys and p
 | `src/app/` | the app's state and what it does: browsing a folder (`browse.rs`), the File menu's jobs (`file.rs`), sidebar, zoom and slideshow (`view.rs`), and the threads that decode, list and export (`work.rs`) |
 | `src/ui/` | what's drawn: the stage and its slides (`stage.rs`), the dock, the sidebar and contact sheet |
 | `src/menu.rs`, `src/zoom.rs` | the menu bar, and zooming and panning |
-| `src/library/` | a folder's photos in Finder's order, and their thumbnails |
+| `src/library/` | the photos browsed, from a folder in Finder's order or dropped together, and their thumbnails |
 | `src/i18n/` | the words: the catalog, and macOS's own for the menus |
 | `src/platform/` | the only code that calls macOS: AppKit (Open With's apps, printing, the recent list, the menu symbols), ImageIO and `sips` |
 | `src/error.rs` | what can go wrong, each said in the catalog's words |
@@ -126,17 +132,17 @@ cargo run -- photo.jpg --snap out.png --settle
 ## Building the app
 
 ```bash
-scripts/mac-app.sh   # builds dist/Photofix.app
-open dist/Photofix.app
+scripts/mac-app.sh   # builds dist/Picha.app
+open dist/Picha.app
 ```
 
 The app runs from wherever it sits; there's nothing to install. It tells macOS it views photos,
 so it's in Finder's Open With menu, but it never takes over as the default app for them. It's
 signed for this Mac only and isn't notarized, so it's not for sharing.
 
-The icon is drawn in `assets/Photofix.icon` (light and dark SVGs), with `assets/icon.png` as the
+The icon is drawn in `assets/Picha.icon` (light and dark SVGs), with `assets/icon.png` as the
 version older macOS shows. The dark Dock icon on macOS 26 needs Xcode's `actool` to compile; without
-it the app gets the light icon everywhere. Run outside the bundle, as `cargo run` does, Photofix
+it the app gets the light icon everywhere. Run outside the bundle, as `cargo run` does, Picha
 puts `assets/icon.png` in the Dock itself. The script re-registers the bundle with LaunchServices,
 so Finder and the Dock don't keep showing an earlier build's icon.
 

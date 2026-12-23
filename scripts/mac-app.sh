@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Photofix.app, which runs from wherever it sits: double-click it, or `open` it. It's
+# Builds dist/Picha.app, which runs from wherever it sits: double-click it, or `open` it. It's
 # signed for this Mac only and isn't notarized, so it's for running here, not for handing out.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,12 +8,12 @@ command -v cargo >/dev/null || PATH="$HOME/.cargo/bin:$PATH"
 cargo build --release --locked
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
-app=dist/Photofix.app
+app=dist/Picha.app
 resources="$app/Contents/Resources"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$resources"
-cp target/release/photofix "$app/Contents/MacOS/Photofix"
-strip "$app/Contents/MacOS/Photofix"
+cp target/release/picha "$app/Contents/MacOS/Picha"
+strip "$app/Contents/MacOS/Picha"
 
 plist="$app/Contents/Info.plist"
 cp assets/Info.plist "$plist"
@@ -34,10 +34,10 @@ iconutil -c icns "$set" -o "$resources/icon.icns"
 # in a catalog it doesn't have.
 if xcrun --find actool >/dev/null 2>&1; then
   icon=$(mktemp -d)
-  xcrun actool assets/Photofix.icon --compile "$icon" --app-icon Photofix --platform macosx \
+  xcrun actool assets/Picha.icon --compile "$icon" --app-icon Picha --platform macosx \
     --minimum-deployment-target 13.0 --output-partial-info-plist "$icon/info.plist" >&2
   cp "$icon/Assets.car" "$resources/Assets.car"
-  plutil -insert CFBundleIconName -string Photofix "$plist"
+  plutil -insert CFBundleIconName -string Picha "$plist"
 else
   echo "No actool (it comes with Xcode), so the icon has no dark variant." >&2
 fi

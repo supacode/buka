@@ -1,5 +1,6 @@
-//! Which photo is on screen, among the others in its folder: opening one, stepping to the next
-//! or the one before, and decoding those either side ahead, so a step shows the next one at once.
+//! Which photo is on screen, among the others browsed: those in its folder, or in a folder or
+//! group dropped on the window. Opening photos, stepping to the next or the one before, and
+//! decoding those either side ahead, so a step shows the next one at once.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,8 @@ use rune::{Image, ImageCache, Tx};
 use super::work::Done;
 use super::{App, title};
 use crate::error::Error;
-use crate::library::folder;
+use crate::i18n::t;
+use crate::library::{Source, folder};
 use crate::platform::imageio;
 use crate::zoom::Zoom;
 
@@ -33,34 +35,25 @@ impl Decode {
     }
 }
 
-/// How the photo on screen came there, which is how it's shown arriving.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Arrival {
-    /// Opened, or picked where its place in the folder doesn't show: it's simply there.
-    #[default]
-    InPlace,
-    /// From the photo before it in the folder, as the right arrow steps.
-    Next,
-    /// From the photo after it, as the left arrow steps.
-    Previous,
-}
-
-impl Arrival {
-    /// The way a step from the photo at `from` in the folder to the one at `to` goes.
-    fn between(from: Option<usize>, to: usize) -> Arrival {
-        match from {
-            Some(at) if to > at => Arrival::Next,
-            Some(at) if to < at => Arrival::Previous,
-            _ => Arrival::InPlace,
-        }
-    }
-}
-
-/// The photos in the open photo's folder.
-pub(super) struct Folder {
-    pub(super) dir: PathBuf,
-    /// In Finder's order.
+/// The photos browsed, and where they came from.
+pub(super) struct Browsed {
+    pub(super) source: Source,
+    /// In the source's order.
     pub(super) photos: Vec<PathBuf>,
+}
+
+/// Photos being listed, off the UI thread, and which to show once they're in.
+pub(super) struct Listing {
+    source: Source,
+    show: Show,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Show {
+    /// The photo already on screen, among the others in its folder.
+    Current,
+    /// The first photo listed, in place of the one on screen.
+    First,
 }
 
 /// The photo on screen and those either side, decoding or decoded.
@@ -120,55 +113,51 @@ impl App {
     pub fn open(&mut self, path: PathBuf, tx: &mut Tx) {
         self.remember(&path);
         self.list(&path);
-        self.present(path, Arrival::InPlace, tx);
+        self.present(path, tx);
     }
 
-    /// Photos macOS asks Photofix to open: from Finder's Open With, or dropped on its Dock icon.
-    /// Photofix has one window, so it shows the first.
+    /// Opens what's dropped on the window or its Dock icon, or handed over by Finder's Open With.
+    /// One photo opens among the others in its folder. A folder, or photos and folders together,
+    /// are browsed by themselves from their first photo, once listed; until then, and if they
+    /// have none, the photo on screen stays.
     pub fn open_files(&mut self, paths: &[PathBuf], tx: &mut Tx) {
-        if let Some(path) = paths.first() {
-            self.open(path.clone(), tx);
+        match paths {
+            [] => {}
+            [path] if !path.is_dir() => self.open(path.clone(), tx),
+            [dir] => self.ask(Source::Folder(dir.clone()), Show::First),
+            _ => self.ask(Source::Group(paths.to_vec()), Show::First),
         }
     }
 
-    /// Shows the photo `by` places along in the folder. Past either end there's nothing, and
+    /// Shows the photo `by` places along among those browsed. Past either end there's nothing, and
     /// this returns false.
     pub fn step(&mut self, by: isize, tx: &mut Tx) -> bool {
         let Some(path) = self.neighbour(by).cloned() else {
             return false;
         };
-        let arrival = if by > 0 {
-            Arrival::Next
-        } else {
-            Arrival::Previous
-        };
-        self.present(path, arrival, tx);
+        self.present(path, tx);
         true
     }
 
-    /// Shows the photo at `i` in the folder, arriving from the side it's on.
+    /// Shows the photo at `i` among those browsed.
     pub fn go_to(&mut self, i: usize, tx: &mut Tx) {
-        self.go_to_arriving(i, Arrival::between(self.at, i), tx);
-    }
-
-    pub(super) fn go_to_arriving(&mut self, i: usize, arrival: Arrival, tx: &mut Tx) {
         if let Some(path) = self.photos().get(i).cloned() {
-            self.present(path, arrival, tx);
+            self.present(path, tx);
         }
     }
 
-    /// The photos in the open photo's folder, in Finder's order.
+    /// The photos browsed: the open photo's folder's, in Finder's order, or those dropped.
     pub fn photos(&self) -> &[PathBuf] {
-        self.folder.as_ref().map_or(&[], |f| &f.photos)
+        self.browsed.as_ref().map_or(&[], |b| &b.photos)
     }
 
-    /// The photo `by` places from the one on screen, if the folder has one there.
+    /// The photo `by` places from the one on screen, if there's one there.
     pub fn neighbour(&self, by: isize) -> Option<&PathBuf> {
         let i = self.at?.checked_add_signed(by)?;
         self.photos().get(i)
     }
 
-    /// Where the photo on screen is in its folder, from 0, and how many photos the folder has.
+    /// Where the photo on screen is among those browsed, from 0, and how many there are.
     pub fn position(&self) -> Option<(usize, usize)> {
         Some((self.at?, self.photos().len()))
     }
@@ -177,10 +166,10 @@ impl App {
         self.current.as_deref()
     }
 
-    /// How the photo on screen came there, and which of the photos shown it is, counting up:
-    /// each is drawn afresh, so it never morphs out of the one before.
-    pub fn arrival(&self) -> (Arrival, u64) {
-        (self.arrival, self.shown)
+    /// Which of the photos shown the one on screen is, counting up: each is drawn afresh, so it
+    /// never morphs out of the one before.
+    pub fn shown(&self) -> u64 {
+        self.shown
     }
 
     /// The decode of the photo on screen.
@@ -201,27 +190,25 @@ impl App {
     }
 
     /// Puts the photo at `path` on screen, with the window titled for it and the sidebar
-    /// scrolled to it.
-    pub(super) fn present(&mut self, path: PathBuf, arrival: Arrival, tx: &mut Tx) {
+    /// scrolled to it. It's simply there in place of the one before: nothing slides, fades or
+    /// springs, the sidebar's scroll included.
+    pub(super) fn present(&mut self, path: PathBuf, tx: &mut Tx) {
+        tx.instant();
         tx.set_title(title(&path));
-        self.show(path, arrival);
+        self.show(path);
         self.reveal(tx);
     }
 
-    /// Puts the photo at `path` on screen, arriving `arrival` if it's another than the one there.
-    pub(super) fn show(&mut self, path: PathBuf, arrival: Arrival) {
+    /// Puts the photo at `path` on screen.
+    pub(super) fn show(&mut self, path: PathBuf) {
         self.openers.find(&path);
         if self.current.as_ref() != Some(&path) {
             // Every photo opens fitted.
             self.zoom = Zoom::Fit;
             self.grab = None;
-            self.arrival = arrival;
             self.shown += 1;
         }
-        self.at = self
-            .folder
-            .as_ref()
-            .and_then(|f| f.photos.iter().position(|p| *p == path));
+        self.at = self.photos().iter().position(|p| *p == path);
         self.current = Some(path);
         self.load();
         self.want_thumbs();
@@ -231,7 +218,6 @@ impl App {
     pub(super) fn show_nothing(&mut self) {
         self.current = None;
         self.at = None;
-        self.arrival = Arrival::InPlace;
         self.shown += 1;
         self.decodes.clear();
     }
@@ -247,32 +233,56 @@ impl App {
         self.decodes.keep(wanted, |path| start(cache, work, path));
     }
 
-    /// Lists the folder `path` is in. A different folder from the one listed before takes its
+    /// Lists the folder `path` is in. A different folder from the one browsed before takes its
     /// place only once it's read; until then the photo has nothing either side.
     pub(super) fn list(&mut self, path: &Path) {
-        let Some(dir) = path.parent().map(Path::to_path_buf) else {
+        let Some(dir) = path.parent() else {
             return;
         };
-        if self.folder.as_ref().is_some_and(|f| f.dir != dir) {
-            self.folder = None;
+        let source = Source::Folder(dir.to_path_buf());
+        if self.browsed.as_ref().is_some_and(|b| b.source != source) {
+            self.browsed = None;
         }
-        self.listing = Some(dir.clone());
+        self.ask(source, Show::Current);
+    }
+
+    /// Lists `source`'s photos off the UI thread, to `show` one once they're in.
+    fn ask(&mut self, source: Source, show: Show) {
+        let asked = source.clone();
+        self.listing = Some(Listing { source, show });
         self.work.spawn(move || {
-            let photos = folder::list(&dir);
-            Done::Listed { dir, photos }
+            let photos = asked.photos();
+            Done::Listed {
+                source: asked,
+                photos,
+            }
         });
     }
 
-    pub(super) fn listed(&mut self, dir: PathBuf, photos: io::Result<Vec<PathBuf>>) -> bool {
-        if self.listing.as_ref() != Some(&dir) {
-            // Another photo was opened, from another folder, since this was asked for.
+    pub(super) fn listed(
+        &mut self,
+        source: Source,
+        photos: io::Result<Vec<PathBuf>>,
+        tx: &mut Tx,
+    ) -> bool {
+        let Some(Listing { show, .. }) = self.listing.take_if(|l| l.source == source) else {
+            // Something else was opened since this was asked for.
             return false;
-        }
-        self.listing = None;
-        // A folder that can't be read leaves the photo open with nothing either side.
-        self.folder = photos.ok().map(|photos| Folder { dir, photos });
-        if let Some(path) = self.current.clone() {
-            self.show(path, Arrival::InPlace);
+        };
+        match (show, photos) {
+            (Show::Current, photos) => {
+                // A folder that can't be read leaves the photo open with nothing either side.
+                self.browsed = photos.ok().map(|photos| Browsed { source, photos });
+                if let Some(path) = self.current.clone() {
+                    self.show(path);
+                }
+            }
+            (Show::First, Ok(photos)) if !photos.is_empty() => {
+                let first = photos[0].clone();
+                self.browsed = Some(Browsed { source, photos });
+                self.present(first, tx);
+            }
+            (Show::First, unread) => self.tell(nothing_in(&source, unread.err()), tx),
         }
         true
     }
@@ -287,6 +297,21 @@ impl App {
     }
 }
 
+/// What to say when `source`, dropped, has no photos to show: `why`, if it couldn't be read.
+fn nothing_in(source: &Source, why: Option<io::Error>) -> String {
+    match (source, why) {
+        (Source::Folder(dir), Some(why)) => {
+            t!(
+                "notice.unreadable",
+                name = title(dir),
+                reason = Error::from(why)
+            )
+        }
+        (Source::Folder(dir), None) => t!("notice.no_photos_in", name = title(dir)),
+        (Source::Group(_), _) => t!("notice.no_photos_dropped").to_string(),
+    }
+}
+
 /// Starts decoding the photo at `path`: Rune decodes most photos itself, and macOS rewrites a
 /// HEIC as a JPEG for it first.
 fn start(cache: Option<&ImageCache>, work: &super::work::Work, path: &Path) -> Decode {
@@ -294,7 +319,7 @@ fn start(cache: Option<&ImageCache>, work: &super::work::Work, path: &Path) -> D
         return Decode::Failed(Error::NotReady);
     };
     if !folder::is_heic(path) {
-        // The size and scale matter only to SVGs, which Photofix doesn't open.
+        // The size and scale matter only to SVGs, which Picha doesn't open.
         return Decode::Image(cache.file(path, 0.0, 1.0));
     }
     let path = path.to_path_buf();
@@ -305,17 +330,4 @@ fn start(cache: Option<&ImageCache>, work: &super::work::Work, path: &Path) -> D
         Done::Converted { path, jpeg }
     });
     Decode::Converting
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_step_arrives_from_the_side_it_comes_from() {
-        assert_eq!(Arrival::between(Some(2), 5), Arrival::Next);
-        assert_eq!(Arrival::between(Some(2), 0), Arrival::Previous);
-        assert_eq!(Arrival::between(Some(2), 2), Arrival::InPlace);
-        assert_eq!(Arrival::between(None, 2), Arrival::InPlace);
-    }
 }

@@ -1,9 +1,9 @@
 //! The File and View menus, laid out like Preview's, in macOS's words and with its symbols.
 //!
-//! Photofix only views photos: everything else on the File menu hands the photo to macOS, or to
+//! Picha only views photos: everything else on the File menu hands the photo to macOS, or to
 //! the app of macOS's that does the job (Finder, the apps that open photos, Image Capture,
 //! Screenshot, the share sheet, Preview's printing, `sips`). The View menu is Preview's for a
-//! photo: the sidebar of thumbnails or the contact sheet, zoom, the dock (Photofix's toolbar),
+//! photo: the sidebar of thumbnails or the contact sheet, zoom, the dock (Picha's toolbar),
 //! the slideshow and full screen.
 
 use std::path::PathBuf;

@@ -1,12 +1,13 @@
-//! What Photofix asks of AppKit that Rune doesn't offer:
+//! What Picha asks of AppKit that Rune doesn't offer:
 //!
-//! - its words, in the language macOS runs Photofix in, from the string tables of macOS's own
+//! - its words, in the language macOS runs Picha in, from the string tables of macOS's own
 //!   apps and frameworks (see `i18n::system`);
 //! - the apps that can open a photo, for Open With;
 //! - printing through another app, as Finder's File > Print does;
-//! - the system's list of recently opened documents, which macOS keeps for Photofix and also
+//! - the system's list of recently opened documents, which macOS keeps for Picha and also
 //!   shows in its Dock menu and in Apple menu > Recent Items;
-//! - the symbols beside the menu bar's items.
+//! - the symbols beside the menu bar's items;
+//! - an Edit menu without Emoji & Symbols.
 //!
 //! Tests reach macOS only to read words. Printing is written down for the test to read, Open
 //! With offers Preview alone, the recent list is left alone, and the language is English.
@@ -37,7 +38,7 @@ pub struct Opener {
     pub name: String,
 }
 
-/// The language macOS runs Photofix in, from those its own menus are translated into: the first
+/// The language macOS runs Picha in, from those its own menus are translated into: the first
 /// of the user's preferred languages that AppKit speaks, as an Apple localization (`de`,
 /// `en_GB`, `zh_CN`).
 pub fn language() -> String {
@@ -127,7 +128,7 @@ fn strings(array: &NSArray) -> Vec<String> {
         .collect()
 }
 
-/// The apps that can open `file`: the default first, then the rest by name. Photofix isn't
+/// The apps that can open `file`: the default first, then the rest by name. Picha isn't
 /// among them.
 pub fn openers(file: &Path) -> Vec<Opener> {
     #[cfg(test)]
@@ -153,7 +154,7 @@ pub fn print_with(app: &Path, file: &Path) -> Result<(), Error> {
     }
 }
 
-/// The files in Photofix's recent documents, newest first.
+/// The files in Picha's recent documents, newest first.
 pub fn recent() -> Vec<PathBuf> {
     #[cfg(not(test))]
     return os::recent();
@@ -161,7 +162,7 @@ pub fn recent() -> Vec<PathBuf> {
     Vec::new()
 }
 
-/// Puts `path` at the top of Photofix's recent documents.
+/// Puts `path` at the top of Picha's recent documents.
 pub fn note_recent(path: &Path) {
     #[cfg(not(test))]
     os::note_recent(path);
@@ -169,7 +170,7 @@ pub fn note_recent(path: &Path) {
     let _ = path;
 }
 
-/// Empties Photofix's recent documents.
+/// Empties Picha's recent documents.
 pub fn clear_recent() {
     #[cfg(not(test))]
     os::clear_recent();
@@ -196,6 +197,14 @@ pub fn watch_menus() {
     os::watch_menus();
 }
 
+/// Keeps Emoji & Symbols (⌃⌘Space) out of the Edit menu, where AppKit and Rune each put it in
+/// every app: Picha has nothing to type into. Call it before the app runs, so it's gone from
+/// the first menu bar on.
+pub fn leave_out_emoji_palette() {
+    #[cfg(not(test))]
+    os::leave_out_emoji_palette();
+}
+
 #[cfg(test)]
 thread_local! {
     /// What each test asked to print, and with which app.
@@ -209,6 +218,7 @@ mod os {
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::ffi::c_int;
+    use std::panic::{self, AssertUnwindSafe};
     use std::path::{Path, PathBuf};
     use std::ptr::{self, NonNull};
 
@@ -218,7 +228,8 @@ mod os {
     };
     use rune_objc::foundation::{NSArray, NSNotification, NSNotificationCenter, NSURL};
     use rune_objc::{
-        AnyObject, NSSize, NSString, RcBlock, Retained, autoreleasepool, class, msg_send, objc_bool,
+        AnyObject, NSSize, NSString, RcBlock, Retained, Sel, autoreleasepool, class, msg_send,
+        objc_bool, sel,
     };
 
     use super::{Icon, Opener};
@@ -227,6 +238,11 @@ mod os {
 
     unsafe extern "C" {
         fn pthread_main_np() -> c_int;
+    }
+
+    #[link(name = "AppKit", kind = "framework")]
+    unsafe extern "C" {
+        static NSMenuDidAddItemNotification: *const AnyObject;
     }
 
     fn on_main_thread() -> bool {
@@ -392,22 +408,72 @@ mod os {
     }
 
     pub fn watch_menus() {
+        // SAFETY: AppKit's constant, which the menu bar posts on the main thread as a menu
+        // opens, before it shows.
+        let opens = unsafe { NSMenuDidBeginTrackingNotification };
+        observe(opens, "putting icons on the menu bar", |_| decorate());
+    }
+
+    pub fn leave_out_emoji_palette() {
+        // AppKit's own, which it adds as the app finishes launching unless Picha's preferences
+        // say not to. It reads them as macOS stores them, so a default only registered for the
+        // run goes unseen.
+        let key = NSString::from_str("NSDisabledCharacterPaletteMenuItem");
+        // SAFETY: `+standardUserDefaults` returns the process's defaults, which live as long as
+        // it does, and `-setBool:forKey:` copies the key.
+        unsafe {
+            let defaults: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
+            let (): () = msg_send![defaults, setBool: objc_bool(true), forKey: key.as_objc_ptr()];
+        }
+        // Rune's: added with the Edit menu's other items as the first window opens, and kept
+        // out as soon as it's in, before any key press can reach it.
+        // SAFETY: AppKit's constant, posted by a menu on the main thread as it gains an item.
+        let added = unsafe { NSMenuDidAddItemNotification };
+        observe(added, "leaving Emoji & Symbols out", |note| {
+            if let Some(object) = note.object() {
+                // SAFETY: the object of `NSMenuDidAddItemNotification` is the menu.
+                let menu: Retained<NSMenu> = unsafe { object.cast() };
+                remove_emoji_palette(&menu);
+            }
+        });
+    }
+
+    /// Takes the items that bring up Emoji & Symbols out of `menu`.
+    fn remove_emoji_palette(menu: &NSMenu) {
+        let palette = sel!(orderFrontCharacterPalette:);
+        for i in (0..menu.number_of_items()).rev() {
+            let Some(item) = menu.item_at_index(i) else {
+                continue;
+            };
+            // SAFETY: `-action` returns the item's selector, or none.
+            let action: Option<Sel> = unsafe { msg_send![item.as_objc_ptr(), action] };
+            if action == Some(palette) {
+                menu.remove_item(&item);
+            }
+        }
+    }
+
+    /// Calls `f` with each notification `name` that's posted on the main thread, for as long as
+    /// Picha runs. A panic in `f` stops there, and says what was `doing`.
+    fn observe(name: *const AnyObject, doing: &'static str, f: impl Fn(&NSNotification) + 'static) {
         if !on_main_thread() {
             return;
         }
-        let block = RcBlock::new(move |_: NonNull<NSNotification>| {
-            if std::panic::catch_unwind(decorate).is_err() {
-                eprintln!("Photofix: putting icons on the menu bar failed");
+        let block = RcBlock::new(move |note: NonNull<NSNotification>| {
+            // SAFETY: the center hands `f` a notification that's live while it runs.
+            let note = unsafe { note.as_ref() };
+            if panic::catch_unwind(AssertUnwindSafe(|| f(note))).is_err() {
+                eprintln!("Picha: {doing} failed");
             }
         });
         let center = NSNotificationCenter::default_center();
         autoreleasepool(|| {
-            // SAFETY: the name is AppKit's constant NSString. The menu bar posts it on the main
-            // thread as a menu opens, before it shows; `block` touches only main-thread state
-            // and catches panics. The center copies `block`, and Photofix watches for as long as
-            // it runs, so the observer token is never handed back.
+            // SAFETY: `name` is one of AppKit's constant NSStrings, posted on the main thread,
+            // and `block` touches only main-thread state and catches panics. The center copies
+            // `block`, and Picha observes for as long as it runs, so the observer token is
+            // never handed back.
             unsafe {
-                let name = NSString::retain_ptr(NSMenuDidBeginTrackingNotification);
+                let name = NSString::retain_ptr(name);
                 let token = center.add_observer_for_name(name.as_ref(), None, None, &block);
                 std::mem::forget(token);
             }
@@ -421,7 +487,7 @@ mod os {
     }
 
     /// Puts the icons on the items of every menu in the menu bar, as their titles say, and the
-    /// app menu's last English words into the language Photofix runs in.
+    /// app menu's last English words into the language Picha runs in.
     fn decorate() {
         autoreleasepool(|| {
             // SAFETY: on the main thread, where the menu bar posts its notification.
@@ -435,7 +501,7 @@ mod os {
         });
     }
 
-    /// Rune names About, Hide and Quit in the app menu in Photofix's language, but leaves
+    /// Rune names About, Hide and Quit in the app menu in Picha's language, but leaves
     /// Services, Hide Others and Show All as AppKit made them, in English.
     fn translate_app_menu(menu: &NSMenu) {
         let english = [

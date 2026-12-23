@@ -6,7 +6,6 @@ use std::path::Path;
 use rune::{Drag, GesturePhase, MagnifyEvent, Phase, Tx, WheelEvent};
 
 use super::App;
-use super::browse::Arrival;
 use crate::library::thumbs::Thumb;
 use crate::ui;
 use crate::zoom::{self, Zoom};
@@ -51,10 +50,9 @@ impl App {
         self.reveal(tx);
     }
 
-    /// Shows the photo at `i`, picked on the contact sheet, in the sheet's place. It takes the
-    /// sheet's place, so it doesn't slide in.
+    /// Shows the photo at `i`, picked on the contact sheet, in the sheet's place.
     pub fn pick_from_sheet(&mut self, i: usize, tx: &mut Tx) {
-        self.go_to_arriving(i, Arrival::InPlace, tx);
+        self.go_to(i, tx);
         self.close_sheet(tx);
     }
 
@@ -90,18 +88,18 @@ impl App {
         self.thumbs.version()
     }
 
-    /// Asks for the thumbnails of the folder's photos that haven't one, while the sidebar or the
+    /// Asks for the thumbnails of the photos browsed that haven't one, while the sidebar or the
     /// contact sheet shows them.
     pub(super) fn want_thumbs(&mut self) {
         if self.sidebar == Sidebar::Hidden {
             return;
         }
-        let Some(folder) = &self.folder else {
+        let Some(browsed) = &self.browsed else {
             return;
         };
         let deliver = self.work.thumbnails();
         self.thumbs
-            .want(&folder.dir, &folder.photos, self.at, &deliver);
+            .want(&browsed.source, &browsed.photos, self.at, &deliver);
     }
 }
 
@@ -319,12 +317,11 @@ impl App {
         if clock < show.next {
             return false;
         }
-        // The next photo slides in, as a step does, and after the last, the first.
+        // The next photo, and after the last, the first: each simply there, as a step's is.
         if !self.step(1, tx) {
-            self.go_to_arriving(0, Arrival::Next, tx);
+            self.go_to(0, tx);
         }
         self.time_slide(tx);
-        tx.animated();
         true
     }
 

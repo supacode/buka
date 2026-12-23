@@ -9,12 +9,13 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use rune::Waker;
 
 use crate::error::Error;
+use crate::library::Source;
 use crate::library::thumbs::Deliver;
 
 /// What a job hands back.
 pub enum Done {
     Listed {
-        dir: PathBuf,
+        source: Source,
         photos: io::Result<Vec<PathBuf>>,
     },
     Converted {

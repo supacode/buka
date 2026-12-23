@@ -2,11 +2,13 @@
 //! screen, decoding real photos. Each file tries one part of it:
 //!
 //! - `opening`: opening photos, and those that won't open;
-//! - `browsing`: stepping through a folder, and how the next photo arrives;
+//! - `dropping`: a folder, or photos and folders together, dropped to browse by themselves;
+//! - `browsing`: stepping through a folder, each photo there at once;
 //! - `file_menu`: the File menu's hand-offs to macOS;
 //! - `view_menu`: zoom, the sidebar, the contact sheet, the dock and the slideshow.
 
 mod browsing;
+mod dropping;
 mod file_menu;
 mod opening;
 mod view_menu;
@@ -78,8 +80,13 @@ impl Window {
     }
 
     fn drop_on(&mut self, file: PathBuf) {
+        self.drop_all(vec![file]);
+    }
+
+    /// Drops `paths` together on the window, as a selection dragged from Finder.
+    fn drop_all(&mut self, paths: Vec<PathBuf>) {
         let at = self.rt.find("window");
-        self.rt.drop_files(vec![file], at);
+        self.rt.drop_files(paths, at);
         self.settle();
     }
 
@@ -179,7 +186,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("photofix-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("picha-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }

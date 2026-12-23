@@ -17,15 +17,18 @@
   "notice.trash_failed": "“{{name}}” couldn’t be moved to the Trash: {{reason}}",
   "notice.exported": "Exported “{{name}}”",
   "notice.export_failed": "Couldn’t export “{{name}}”: {{reason}}",
+  "notice.no_photos_in": "There are no photos in “{{name}}”.",
+  "notice.no_photos_dropped": "There are no photos in these folders.",
+  "notice.unreadable": "“{{name}}” couldn’t be read: {{reason}}",
 
-  "error.not_ready": "Photofix isn’t ready yet.",
+  "error.not_ready": "Picha isn’t ready yet.",
   "error.not_a_photo": "This isn’t a photo macOS can read.",
   "error.no_image": "This file holds no image.",
   "error.no_thumbnail": "macOS couldn’t make a thumbnail of this photo.",
   "error.unwritable_kind": "macOS can’t write this kind of image.",
   "error.unconverted": "macOS couldn’t read this photo.",
   "error.out_of_memory": "Out of memory.",
-  "error.export_formats": "Photofix exports JPEG, HEIC, PNG, TIFF and PDF.",
+  "error.export_formats": "Picha exports JPEG, HEIC, PNG, TIFF and PDF.",
   "error.export_unwritten": "macOS couldn’t write it.",
   "error.unfollowable_path": "macOS can’t follow this file’s path.",
 
@@ -59,7 +62,6 @@
   "menu.paste": "Paste",
   "menu.select_all": "Select All",
   "menu.start_dictation": "Start Dictation…",
-  "menu.emoji_and_symbols": "Emoji & Symbols",
 
   "menu.view": "View",
   "menu.hide_sidebar": "Hide Sidebar",

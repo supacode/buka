@@ -1,4 +1,4 @@
-//! Stepping through the folder the photo is in, and how each photo arrives on screen.
+//! Stepping through the folder the photo is in, each photo simply there in place of the one before.
 
 use rune::Key;
 
@@ -104,7 +104,7 @@ fn heic_photos_step_like_any_other() {
 /// Where the photo shown `back` photos ago is drawn, `[x, y, w, h]`, and how opaque, as of the
 /// last frame: the one on screen at 0, the one it took the place of at 1.
 fn drawn(w: &Window, back: u64) -> Option<([f32; 4], f32)> {
-    let (_, shown) = w.rt.state.arrival();
+    let shown = w.rt.state.shown();
     w.rt.presented(&format!("shown-{}/photo", shown - back))
 }
 
@@ -117,86 +117,73 @@ fn wide_then_tall(dir: &Scratch) -> Window {
     w
 }
 
-fn near(a: [f32; 4], b: [f32; 4]) -> bool {
-    a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 0.5)
-}
+const WIDE: [f32; 4] = [0.0, 100.0, 960.0, 480.0];
+const TALL: [f32; 4] = [310.0, 0.0, 340.0, 680.0];
 
-#[test]
-fn the_next_photo_slides_in_from_the_right_as_the_one_before_leaves_left() {
-    let dir = Scratch::new("slide-next");
-    let mut w = wide_then_tall(&dir);
+/// Presses `key` and draws one frame, without waiting for anything to settle.
+fn tap(w: &mut Window, key: Key) {
     w.rt.key(rune::KeyEvent {
-        key: Key::Right,
+        key,
         mods: rune::Mods::default(),
     });
     w.rt.frame(1.0 / 60.0);
-    w.rt.frame(1.0 / 60.0);
+}
 
-    let ([x, y, width, height], opacity) = drawn(&w, 0).expect("the tall photo is drawn");
-    assert!(x > 310.0 + 1.0, "it comes in from the right: at {x}");
-    assert_eq!(
-        [y, width, height],
-        [0.0, 340.0, 680.0],
-        "at its own size: no morph"
-    );
-    assert_eq!(opacity, 1.0, "a slide, not a fade");
-    let ([x, y, width, height], opacity) = drawn(&w, 1).expect("the wide photo is leaving");
-    assert!(x < -1.0, "it leaves to the left: at {x}");
-    assert_eq!([y, width, height], [100.0, 960.0, 480.0], "at its own size");
-    assert_eq!(opacity, 1.0);
-
-    w.wait(1.0);
-    let (rect, _) = drawn(&w, 0).unwrap();
-    assert!(near(rect, [310.0, 0.0, 340.0, 680.0]), "{rect:?}");
-    assert_eq!(drawn(&w, 1), None, "the one before has gone");
+/// The photo on screen is where it ends up, wholly opaque, and the one before has gone.
+fn simply_there(w: &Window, rect: [f32; 4]) {
+    let (drawn_at, opacity) = drawn(w, 0).expect("the photo is drawn");
+    let near = drawn_at.iter().zip(&rect).all(|(a, b)| (a - b).abs() < 0.5);
+    assert!(near, "at once where it belongs: {drawn_at:?}, not {rect:?}");
+    assert_eq!(opacity, 1.0, "no fade");
+    assert_eq!(drawn(w, 1), None, "the one before has gone at once");
 }
 
 #[test]
-fn the_photo_before_slides_in_from_the_left() {
-    let dir = Scratch::new("slide-previous");
+fn a_step_shows_the_next_photo_at_once_with_no_animation() {
+    let dir = Scratch::new("step-instant");
     let mut w = wide_then_tall(&dir);
-    w.press(Key::Right);
-    w.wait(1.0);
-    w.rt.key(rune::KeyEvent {
-        key: Key::Left,
-        mods: rune::Mods::default(),
-    });
-    w.rt.frame(1.0 / 60.0);
-    w.rt.frame(1.0 / 60.0);
+    tap(&mut w, Key::Right);
+    simply_there(&w, TALL);
+    w.settle_ahead();
+    tap(&mut w, Key::Left);
+    simply_there(&w, WIDE);
+}
 
-    let ([x, ..], _) = drawn(&w, 0).expect("the wide photo is drawn");
-    assert!(x < -1.0, "it comes in from the left: at {x}");
-    let ([x, ..], _) = drawn(&w, 1).expect("the tall photo is leaving");
-    assert!(x > 310.0 + 1.0, "it leaves to the right: at {x}");
+#[test]
+fn a_thumbnail_clicked_shows_its_photo_at_once() {
+    let dir = Scratch::new("thumb-instant");
+    let mut w = wide_then_tall(&dir);
+    w.choose("sidebar-thumbnails");
+    w.rt.click(&crate::ui::thumb_key(1));
+    w.rt.frame(1.0 / 60.0);
+    let (rect, opacity) = drawn(&w, 0).expect("the tall photo is drawn");
+    // Beside the sidebar, the stage is narrower and the photo fitted to it.
+    assert_eq!((rect[1], rect[3], opacity), (0.0, 680.0, 1.0), "{rect:?}");
+    assert_eq!(drawn(&w, 1), None, "the one before has gone at once");
 }
 
 #[test]
 fn a_photo_opened_anew_is_simply_there() {
-    let dir = Scratch::new("slide-open");
+    let dir = Scratch::new("open-instant");
     let mut w = wide_then_tall(&dir);
     let at = w.rt.find("window");
     w.rt.drop_files(vec![dir.0.join("b-tall.png")], at);
     w.rt.frame(1.0 / 60.0);
     w.rt.frame(1.0 / 60.0);
-    let (rect, opacity) = drawn(&w, 0).expect("the tall photo is drawn");
-    assert!(near(rect, [310.0, 0.0, 340.0, 680.0]), "{rect:?}");
-    assert_eq!(opacity, 1.0);
-    assert_eq!(drawn(&w, 1), None, "the one before has gone at once");
+    simply_there(&w, TALL);
 }
 
 #[test]
-fn leaving_the_contact_sheet_shows_the_photo_without_sliding_it_in() {
-    let dir = Scratch::new("slide-sheet");
+fn leaving_the_contact_sheet_shows_the_photo_at_once() {
+    let dir = Scratch::new("sheet-instant");
     let mut w = wide_then_tall(&dir);
     w.press(Key::Right);
-    w.wait(1.0);
     w.choose("contact-sheet");
-    w.rt.key(rune::KeyEvent {
-        key: Key::Escape,
-        mods: rune::Mods::default(),
-    });
-    w.rt.frame(1.0 / 60.0);
-    w.rt.frame(1.0 / 60.0);
-    let (rect, _) = drawn(&w, 0).expect("the tall photo is drawn");
-    assert!(near(rect, [310.0, 0.0, 340.0, 680.0]), "{rect:?}");
+    tap(&mut w, Key::Escape);
+    let (rect, opacity) = drawn(&w, 0).expect("the tall photo is drawn");
+    assert!(
+        rect.iter().zip(&TALL).all(|(a, b)| (a - b).abs() < 0.5),
+        "{rect:?}"
+    );
+    assert_eq!(opacity, 1.0);
 }

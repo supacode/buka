@@ -49,7 +49,7 @@ pub const PDF: Format = Format {
 };
 
 impl Format {
-    /// The format `path`'s extension names, if Photofix writes it.
+    /// The format `path`'s extension names, if Picha writes it.
     fn of(path: &Path) -> Option<Format> {
         let ext = path.extension()?.to_str()?;
         PHOTO.into_iter().chain([PDF]).find(|format| {
@@ -95,7 +95,7 @@ mod tests {
     }
 
     #[test]
-    fn a_format_photofix_doesnt_write_is_refused() {
+    fn a_format_picha_doesnt_write_is_refused() {
         let refused = export(Path::new("/nonexistent.png"), Path::new("/tmp/a.doc"));
         assert_eq!(refused, Err(Error::ExportFormat));
     }

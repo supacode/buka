@@ -1,18 +1,13 @@
 //! The stage: the part of the window the photo is drawn on, or the place to open one, and in a
 //! slideshow the whole window.
 //!
-//! Each photo shown gets a frame of its own, filling the stage, so stepping to another never
-//! morphs one photo into the next. Stepped to, the new photo slides in from the side it comes
-//! from as the one before slides out the other side, the two side by side; opened anew, it's
-//! simply there.
+//! Each photo shown gets a frame of its own, filling the stage, so the next is simply there in
+//! place of the one before: it never slides, fades or morphs out of it.
 
 use rune::tok::{self, type_};
-use rune::{
-    Color, Cursor, Drag, Edge, El, Image, SpringPair, SurfaceFit, TextStyle, Transition, Tx, col,
-    el, text,
-};
+use rune::{Color, Cursor, Drag, El, Image, SurfaceFit, TextStyle, Transition, Tx, col, el, text};
 
-use crate::app::{self, App, Arrival, Decode};
+use crate::app::{self, App, Decode};
 use crate::i18n::t;
 
 /// Where the photo is drawn, `size` points: zoomed and moved about by a pinch, scrolling and
@@ -30,21 +25,20 @@ pub(super) fn stage(app: &App, t: &tok::Theme, dark: bool, size: [f32; 2]) -> El
         },
         _ => empty(t, dark),
     };
-    let slide = Slide::of(app.arrival().0);
     let stage = el()
         .key("stage")
         .grow(1.0)
         .min_w(0.0)
         .h_full()
         .clip_rounded(0.0)
-        // The stage comes up with the photo on it, as when the contact sheet gives way to it:
-        // only a step slides one in.
+        // The stage comes up with the photo on it, as when the contact sheet gives way to it,
+        // and the photo before goes at once.
         .mount_whole()
-        .child_exit(slide.exit)
+        .child_exit(Transition::none())
         .on_magnify(|s: &mut App, e, tx| s.pinch(e, tx))
         .on_wheel(|s: &mut App, e, tx| s.scroll(e, tx))
         .on_smart_magnify(|s: &mut App, x, y, tx| s.smart_magnify(x, y, tx))
-        .child(slide.frame(app, shown));
+        .child(frame(app, shown));
     // A photo larger than the stage can be dragged to show more of it.
     let movable = app
         .photo_size()
@@ -71,7 +65,6 @@ pub(super) fn slideshow(app: &App) -> El {
             .pixels_fit(image.pixels(), SurfaceFit::Fit),
         _ => el(),
     };
-    let slide = Slide::of(app.arrival().0);
     el().key("slideshow")
         .w_full()
         .h_full()
@@ -79,57 +72,18 @@ pub(super) fn slideshow(app: &App) -> El {
         .cursor(Cursor::Hidden)
         .clip_rounded(0.0)
         .mount_whole()
-        .child_exit(slide.exit)
-        .child(slide.frame(app, photo))
+        .child_exit(Transition::none())
+        .child(frame(app, photo))
 }
 
-/// How the photo on screen comes on, and how the one before it goes.
-struct Slide {
-    /// How it comes on, if it moves at all.
-    enter: Option<Transition>,
-    exit: Transition,
-}
-
-impl Slide {
-    /// For a photo that came `arrival`. Stepped to, it slides in from the side it comes from as
-    /// the one before slides out the other side, the two side by side. Opened anew, it's simply
-    /// there in the other's place.
-    fn of(arrival: Arrival) -> Slide {
-        let (from, to) = match arrival {
-            Arrival::InPlace => {
-                return Slide {
-                    enter: None,
-                    exit: Transition::none(),
-                };
-            }
-            Arrival::Next => (Edge::Trailing, Edge::Leading),
-            Arrival::Previous => (Edge::Leading, Edge::Trailing),
-        };
-        // One spring for both, so they travel as one strip.
-        let glide = SpringPair::new(tok::motion::GLIDE, tok::motion::GLIDE);
-        Slide {
-            enter: Some(Transition::move_edge(from).springs(glide)),
-            // Opaque until it's out of sight: a slide, not a fade.
-            exit: Transition::move_edge(to).fade_last(0.01).springs(glide),
-        }
-    }
-
-    /// The photo on screen, or what's there in its place, in a frame filling the stage: a frame
-    /// of its own for each photo shown, so none morphs out of the one before.
-    fn frame(&self, app: &App, content: El) -> El {
-        let (_, shown) = app.arrival();
-        let frame = el()
-            .key(format!("shown-{shown}"))
-            .w_full()
-            .h_full()
-            .child(content);
-        match self.enter {
-            // What's in it rides in with it.
-            Some(enter) => frame.transition(enter),
-            // Nothing in it fades in either.
-            None => frame.mount_whole(),
-        }
-    }
+/// The photo on screen, or what's there in its place, in a frame filling the stage: a frame of
+/// its own for each photo shown, there whole at once, so none morphs out of the one before.
+fn frame(app: &App, content: El) -> El {
+    el().key(format!("shown-{}", app.shown()))
+        .w_full()
+        .h_full()
+        .mount_whole()
+        .child(content)
 }
 
 /// The photo, where its zoom puts it on a stage of `stage` points.

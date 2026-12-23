@@ -1,4 +1,4 @@
-//! What macOS's ImageIO does for Photofix: HEIC photos, and thumbnails.
+//! What macOS's ImageIO does for Picha: HEIC photos, and thumbnails.
 //!
 //! HEIC and HEIF photos, as iPhones take them: Rune decodes these only through a `libheif` that
 //! macOS doesn't ship, but ImageIO reads them. So each is rewritten here as a JPEG, metadata and
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn a_thumbnail_is_small_upright_and_a_jpeg() {
-        let dir = std::env::temp_dir().join(format!("photofix-thumb-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("picha-thumb-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // Stored 400 by 200, and turned a quarter by its EXIF orientation (6).
         let path = dir.join("turned.heic");

@@ -1,5 +1,5 @@
 //! The words macOS has already. Each is read from the string table of the app or framework of
-//! macOS's that has the same item, mostly Preview, whose File and View menus Photofix's follow,
+//! macOS's that has the same item, mostly Preview, whose File and View menus Picha's follow,
 //! so it reads as the rest of the Mac does, in each of the languages macOS is translated into.
 //! Where macOS has no such word, or doesn't speak the language, it's the catalog's.
 //!
@@ -23,7 +23,7 @@ use crate::platform::appkit;
 
 const SYSTEM_JSON: &str = include_str!("../../locales/system.json");
 
-/// A string table of one of macOS's apps or frameworks, and the words Photofix takes from it.
+/// A string table of one of macOS's apps or frameworks, and the words Picha takes from it.
 #[derive(Debug)]
 struct Table {
     /// The app or framework's path.
@@ -34,9 +34,21 @@ struct Table {
     keys: Vec<(Key, String)>,
     /// For the app menu's items: the name of the app they're of, which they have in them.
     app: Option<String>,
+    /// For the app menu's items: the app's name as they have it in the languages macOS
+    /// translates it into, by language. Without `app`, the items are read in these only.
+    names: Vec<(String, String)>,
 }
 
 impl Table {
+    /// The name of the app the app menu's items are of, as they have it in `language`.
+    fn app_in(&self, language: &str) -> Option<&str> {
+        self.names
+            .iter()
+            .find(|(of, _)| of == language)
+            .map(|(_, name)| name.as_str())
+            .or(self.app.as_deref())
+    }
+
     /// The word for the catalog's `key` in `language`, or `fallback` where macOS has none.
     fn lookup(&self, key: Key, fallback: &str, language: &str) -> Option<String> {
         let (_, id) = self.keys.iter().find(|(k, _)| *k == key)?;
@@ -62,7 +74,7 @@ impl Sources {
         static SOURCES: OnceLock<Sources> = OnceLock::new();
         SOURCES.get_or_init(|| {
             Sources::parse(SYSTEM_JSON).unwrap_or_else(|why| {
-                panic!("locales/system.json isn’t as Photofix reads it: {why}")
+                panic!("locales/system.json isn’t as Picha reads it: {why}")
             })
         })
     }
@@ -98,6 +110,15 @@ impl Sources {
                             .get("name")
                             .and_then(Value::as_str)
                             .map(str::to_string),
+                        names: match table.get("names") {
+                            None => Vec::new(),
+                            Some(_) => entries(table, "names")?
+                                .iter()
+                                .map(|(language, name)| {
+                                    Ok((language.clone(), string(name, language)?.to_string()))
+                                })
+                                .collect::<Result<_, String>>()?,
+                        },
                     })
                 })
                 .collect()
@@ -136,7 +157,7 @@ fn string<'a>(value: &'a Value, name: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("{name} isn’t a string"))
 }
 
-/// macOS's word for the catalog's `key`, in the language Photofix runs in, if macOS keeps one.
+/// macOS's word for the catalog's `key`, in the language Picha runs in, if macOS keeps one.
 pub(super) fn word(key: Key) -> Option<&'static str> {
     static WORDS: OnceLock<Vec<Option<String>>> = OnceLock::new();
     let words = WORDS.get_or_init(|| {
@@ -179,22 +200,26 @@ impl AppItem {
         }
     }
 
-    /// The item for the app called `app`, in the language Photofix runs in.
+    /// The item for the app called `app`, in the language Picha runs in.
     pub fn text(self, app: &str) -> String {
         self.in_language(app, language())
     }
 
     /// The item for the app called `app`, in `language`.
     ///
-    /// macOS has these only with an app's name in them, so they're read from apps whose names
-    /// it never translates, with the name swapped for `app`. TextEdit's come first: its name
-    /// ends as Photofix's does, so where the item puts an ending on the name, as Turkish does,
-    /// it fits Photofix too. Where TextEdit is translated, QuickTime Player, which never is.
+    /// macOS has these only with an app's name in them, so they're read from one of its apps,
+    /// with the name swapped for `app`; where an item doesn't have the name, from the next.
+    /// Where the item puts an ending on the name, the app has to be one whose name takes the
+    /// same ending as Picha's, so these come first, in their languages only: Image Capture in
+    /// Turkish, "Görüntü Yakalama’yı Gizle", which ends in "a" as Picha does; and Contacts in
+    /// Croatian and Hungarian, whose items leave the name as it is ("Više o aplikaciji
+    /// Kontakti", "Kilépés a Kontaktok appból") where TextEdit's and QuickTime Player's don't.
+    /// Elsewhere TextEdit's, and where TextEdit is translated, QuickTime Player's, which never is.
     pub fn in_language(self, app: &str, language: &str) -> String {
         let key = self.key();
         let english = I18N.text(key);
         for table in &Sources::get().app_menu {
-            let Some(name) = table.app.as_deref() else {
+            let Some(name) = table.app_in(language) else {
                 continue;
             };
             let fallback = rune_i18n::render(english, &[("app", &name)]);
@@ -226,7 +251,6 @@ pub fn label(label: Label<'_>) -> Option<String> {
         Label::Paste => key!("menu.paste"),
         Label::SelectAll => key!("menu.select_all"),
         Label::StartDictation => key!("menu.start_dictation"),
-        Label::EmojiAndSymbols => key!("menu.emoji_and_symbols"),
         Label::Minimize => key!("menu.minimize"),
         Label::Zoom => key!("menu.zoom"),
         Label::Close => key!("menu.close_window"),
@@ -249,8 +273,8 @@ mod tests {
     fn system_json_is_read_whole() {
         let sources = Sources::get();
         let words: usize = sources.words.iter().map(|t| t.keys.len()).sum();
-        assert_eq!(words, 44);
-        assert_eq!(sources.app_menu.len(), 2);
+        assert_eq!(words, 43);
+        assert_eq!(sources.app_menu.len(), 4);
         for table in sources.words.iter().chain(&sources.app_menu) {
             assert!(
                 Path::new(&table.bundle).exists(),
@@ -264,10 +288,10 @@ mod tests {
     fn rune_takes_macos_words_for_its_own_items() {
         assert_eq!(label(Label::Menu("File")).as_deref(), Some("File"));
         assert_eq!(
-            label(Label::Hide("Photofix")).as_deref(),
-            Some("Hide Photofix")
+            label(Label::Hide("Picha")).as_deref(),
+            Some("Hide Picha")
         );
-        assert_eq!(AppItem::Quit.text("Photofix"), "Quit Photofix");
+        assert_eq!(AppItem::Quit.text("Picha"), "Quit Picha");
     }
 
     #[test]
@@ -309,18 +333,23 @@ mod tests {
     }
 
     #[test]
-    fn the_app_menu_names_photofix_in_each_language() {
+    fn the_app_menu_names_picha_in_each_language() {
         let cases = [
-            (AppItem::Quit, "de", "Photofix beenden"),
-            (AppItem::About, "fr", "À propos de Photofix"),
-            (AppItem::Hide, "tr", "Photofix’i Gizle"),
-            (AppItem::Quit, "uk", "Завершити Photofix"),
-            (AppItem::About, "ja", "Photofixについて"),
-            (AppItem::Quit, "xx", "Quit Photofix"),
+            (AppItem::Quit, "de", "Picha beenden"),
+            (AppItem::About, "fr", "À propos de Picha"),
+            (AppItem::About, "tr", "Picha Hakkında"),
+            (AppItem::Hide, "tr", "Picha’yı Gizle"),
+            (AppItem::Quit, "tr", "Picha’dan Çık"),
+            (AppItem::About, "hr", "Više o aplikaciji Picha"),
+            (AppItem::Hide, "hr", "Sakrij Picha"),
+            (AppItem::Quit, "hu", "Kilépés a Picha appból"),
+            (AppItem::Quit, "uk", "Завершити Picha"),
+            (AppItem::About, "ja", "Pichaについて"),
+            (AppItem::Quit, "xx", "Quit Picha"),
         ];
         for (item, language, expected) in cases {
             assert_eq!(
-                item.in_language("Photofix", language),
+                item.in_language("Picha", language),
                 expected,
                 "{item:?} in {language}"
             );

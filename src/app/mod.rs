@@ -1,4 +1,4 @@
-//! What the window holds and does: the photo on screen among the others in its folder (`browse`),
+//! What the window holds and does: the photo on screen among the others browsed (`browse`),
 //! the File menu's hand-offs to macOS (`file`), how the photo is shown (`view`), and the work done
 //! off the UI thread (`work`).
 
@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 
 use rune::{AppHandle, ImageCache, Key, KeyEvent, Tx, Waker};
 
-pub use browse::{Arrival, Decode};
+pub use browse::Decode;
 pub use view::Sidebar;
 
-use browse::{Decodes, Folder};
+use browse::{Browsed, Decodes, Listing};
 use file::Openers;
 use view::Slideshow;
 use work::{Done, Work};
@@ -37,19 +37,16 @@ pub struct App {
     /// A photo asked for before the cache existed, on the command line.
     first: Option<PathBuf>,
 
-    // The photo on screen, in its folder (`browse`).
+    // The photo on screen, among those browsed (`browse`).
     current: Option<PathBuf>,
-    /// How the photo on screen came there.
-    arrival: Arrival,
     /// Counts the photos shown, so each is drawn afresh.
     shown: u64,
-    folder: Option<Folder>,
-    /// Where `current` is in `folder`.
+    browsed: Option<Browsed>,
+    /// Where `current` is in `browsed`.
     at: Option<usize>,
-    /// The folder being listed, if any.
-    listing: Option<PathBuf>,
+    listing: Option<Listing>,
     decodes: Decodes,
-    /// A photo is being dragged over the window.
+    /// Photos or folders are being dragged over the window.
     pub dropping: bool,
 
     // The File menu (`file`).
@@ -107,7 +104,7 @@ impl MenuBar {
         let (items, icons) = menu::items(&shape);
         match handle.set_menu(items) {
             Ok(()) => appkit::set_menu_icons(icons),
-            Err(why) => eprintln!("Photofix: the menu bar couldn’t be set: {why:?}"),
+            Err(why) => eprintln!("Picha: the menu bar couldn’t be set: {why:?}"),
         }
         self.set_for = Some(shape);
     }
@@ -120,9 +117,8 @@ impl App {
             cache: None,
             first,
             current: None,
-            arrival: Arrival::InPlace,
             shown: 0,
-            folder: None,
+            browsed: None,
             at: None,
             listing: None,
             decodes: Decodes::default(),
@@ -150,7 +146,7 @@ impl App {
         if let Some(path) = self.first.take() {
             self.remember(&path);
             self.list(&path);
-            self.show(path, Arrival::InPlace);
+            self.show(path);
         }
     }
 
@@ -210,7 +206,7 @@ impl App {
         let mut changed = false;
         while let Some(done) = self.work.next_done() {
             changed |= match done {
-                Done::Listed { dir, photos } => self.listed(dir, photos),
+                Done::Listed { source, photos } => self.listed(source, photos, tx),
                 Done::Converted { path, jpeg } => self.converted(&path, jpeg),
                 Done::Exported { to, result } => self.exported(&to, result, tx),
                 Done::Thumbnail { path, jpeg } => match &self.cache {

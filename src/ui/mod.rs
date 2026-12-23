@@ -14,7 +14,7 @@ use rune::{Color, Cx, El, el, row};
 pub use browser::{cell_key, thumb_key};
 
 use crate::app::{App, Sidebar};
-use crate::library::folder::KINDS;
+use crate::library;
 
 pub fn view(app: &App, cx: &mut Cx<App>) -> El {
     app.saw_full_screen(cx.is_full_screen());
@@ -38,12 +38,11 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         .w_full()
         .h_full()
         .fill(t.bg)
-        .accepts_extensions(KINDS)
+        // A photo, a folder, or photos and folders together.
+        .accepts_files(library::opens)
         .on_drop_files(|s: &mut App, files, tx| {
             s.dropping = false;
-            if let Some(path) = files.first() {
-                s.open(path.clone(), tx);
-            }
+            s.open_files(files, tx);
         })
         .on_drop_hover(|s: &mut App, over, _| s.dropping = over);
     if thumbnails {

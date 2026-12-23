@@ -1,3 +1,3 @@
 fn main() {
-    photofix::start();
+    picha::start();
 }

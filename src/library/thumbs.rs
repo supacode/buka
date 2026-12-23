@@ -1,4 +1,4 @@
-//! Thumbnails of the photos in the open photo's folder, for the sidebar and the contact sheet.
+//! Thumbnails of the photos browsed, for the sidebar and the contact sheet.
 //! macOS's ImageIO makes them, a few at a time on threads of their own, those nearest the photo
 //! on screen first.
 
@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use rune::{Image, ImageCache};
 
+use super::Source;
 use crate::error::Error;
 use crate::platform::imageio;
 
@@ -30,8 +31,8 @@ pub type Deliver = Arc<dyn Fn(PathBuf, Result<Vec<u8>, Error>) -> bool + Send + 
 
 #[derive(Default)]
 pub struct Thumbs {
-    /// The folder they're of.
-    dir: Option<PathBuf>,
+    /// Where the photos they're of came from.
+    source: Option<Source>,
     made: HashMap<PathBuf, Thumb>,
     /// The photos waiting for theirs, the next one in front.
     queue: Arc<Mutex<VecDeque<PathBuf>>>,
@@ -40,13 +41,18 @@ pub struct Thumbs {
 }
 
 impl Thumbs {
-    /// Asks for thumbnails of `photos`, the folder `dir` in Finder's order, for those that
-    /// haven't one; those nearest `at` come first. A folder other than the one before lets
-    /// that one's go.
-    pub fn want(&mut self, dir: &Path, photos: &[PathBuf], at: Option<usize>, deliver: &Deliver) {
+    /// Asks for thumbnails of `photos`, `source`'s in order, for those that haven't one; those
+    /// nearest `at` come first. A source other than the one before lets that one's go.
+    pub fn want(
+        &mut self,
+        source: &Source,
+        photos: &[PathBuf],
+        at: Option<usize>,
+        deliver: &Deliver,
+    ) {
         let mut queue = self.queue.lock().unwrap_or_else(|e| e.into_inner());
-        if self.dir.as_deref() != Some(dir) {
-            self.dir = Some(dir.to_path_buf());
+        if self.source.as_ref() != Some(source) {
+            self.source = Some(source.clone());
             self.made.clear();
             queue.clear();
             self.version += 1;

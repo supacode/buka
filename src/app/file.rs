@@ -1,11 +1,10 @@
-//! The File menu. Photofix only views photos: the rest hands the photo on screen to macOS, or to
+//! The File menu. Picha only views photos: the rest hands the photo on screen to macOS, or to
 //! the app of macOS's that does the job.
 
 use std::path::Path;
 
 use rune::{FileDialogOptions, Share, TrashError, Tx};
 
-use super::browse::Arrival;
 use super::work::Done;
 use super::{App, title};
 use crate::error::Error;
@@ -14,7 +13,7 @@ use crate::library::folder;
 use crate::platform::appkit::{self, Opener};
 use crate::platform::{apps, sips};
 
-/// How many files Open Recent lists when macOS doesn't keep the list, as when Photofix runs
+/// How many files Open Recent lists when macOS doesn't keep the list, as when Picha runs
 /// outside its app bundle.
 const RECENT_MAX: usize = 10;
 
@@ -60,7 +59,7 @@ impl App {
         });
     }
 
-    /// Hands the photo to the app at `app`, for what Photofix doesn't do: editing, saving,
+    /// Hands the photo to the app at `app`, for what Picha doesn't do: editing, saving,
     /// duplicating, renaming and reverting.
     pub fn open_with(&mut self, app: &Path, tx: &mut Tx) {
         if let Some(path) = self.current.clone()
@@ -113,17 +112,16 @@ impl App {
             return;
         }
         let next = if self.current.as_deref() == Some(path) {
-            let after = self.neighbour(1).map(|p| (p.clone(), Arrival::Next));
-            after.or_else(|| self.neighbour(-1).map(|p| (p.clone(), Arrival::Previous)))
+            self.neighbour(1).or_else(|| self.neighbour(-1)).cloned()
         } else {
-            self.current.clone().map(|p| (p, Arrival::InPlace))
+            self.current.clone()
         };
-        if let Some(folder) = &mut self.folder {
-            folder.photos.retain(|p| p != path);
+        if let Some(browsed) = &mut self.browsed {
+            browsed.photos.retain(|p| p != path);
         }
         self.recent.retain(|p| p != path);
         match next {
-            Some((next, arrival)) => self.present(next, arrival, tx),
+            Some(next) => self.present(next, tx),
             None => {
                 tx.set_title(crate::NAME);
                 self.stop_slideshow(tx);

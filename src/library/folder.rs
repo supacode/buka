@@ -1,16 +1,17 @@
 //! The photos beside the one open, in the order Finder lists them.
 
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::io;
 use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
 
-/// The photos Photofix opens, by extension. Rune decodes most of them itself, off the UI thread,
+/// The photos Picha opens, by extension. Rune decodes most of them itself, off the UI thread,
 /// and macOS reads HEIC and HEIF for it (see `imageio`).
 pub const KINDS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif"];
 
-/// Whether Photofix shows `path` among a folder's photos.
+/// Whether Picha shows `path` among a folder's photos.
 pub fn is_photo(path: &Path) -> bool {
     !name(path).starts_with('.') && has_extension(path, KINDS)
 }
@@ -43,6 +44,23 @@ pub fn list(dir: &Path) -> io::Result<Vec<PathBuf>> {
         .collect();
     photos.sort_by(|(a, _), (b, _)| natural(a, b).then_with(|| a.cmp(b)));
     Ok(photos.into_iter().map(|(_, path)| path).collect())
+}
+
+/// The photos among `paths`, in their order, with the photos in each folder among them in its
+/// place, in Finder's order. One given twice, or given with its folder, is there once. A folder
+/// that can't be read has none, and files that aren't photos are left out.
+pub fn gather(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut photos = Vec::new();
+    for path in paths {
+        if path.is_dir() {
+            photos.extend(list(path).unwrap_or_default());
+        } else if is_photo(path) {
+            photos.push(path.clone());
+        }
+    }
+    let mut seen = HashSet::new();
+    photos.retain(|photo| seen.insert(photo.clone()));
+    photos
 }
 
 /// Orders names much as Finder does: case aside, and runs of digits by their value, so `IMG_2`

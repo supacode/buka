@@ -1,7 +1,9 @@
 {
   "bundles": {
     "appkit": "/System/Library/Frameworks/AppKit.framework",
+    "contacts": "/System/Applications/Contacts.app",
     "font_book": "/System/Applications/Font Book.app",
+    "image_capture": "/System/Applications/Image Capture.app",
     "preview": "/System/Applications/Preview.app",
     "quicktime": "/System/Applications/QuickTime Player.app",
     "textedit": "/System/Applications/TextEdit.app"
@@ -90,17 +92,30 @@
       "keys": {
         "menu.start_dictation": "Start Dictation…"
       }
-    },
-    {
-      "bundle": "appkit",
-      "table": "InputManager",
-      "keys": {
-        "menu.emoji_and_symbols": "Emoji & Symbols"
-      }
     }
   ],
 
   "app_menu": [
+    {
+      "bundle": "image_capture",
+      "table": "Main",
+      "names": { "tr": "Görüntü Yakalama" },
+      "keys": {
+        "menu.about": "5kV-Vb-QxS.title",
+        "menu.hide": "Olw-nP-bQN.title",
+        "menu.quit": "4sb-4s-VLi.title"
+      }
+    },
+    {
+      "bundle": "contacts",
+      "table": "MainMenu",
+      "names": { "hr": "Kontakti", "hu": "Kontaktok" },
+      "keys": {
+        "menu.about": "58.title",
+        "menu.hide": "134.title",
+        "menu.quit": "136.title"
+      }
+    },
     {
       "bundle": "textedit",
       "table": "Edit",
