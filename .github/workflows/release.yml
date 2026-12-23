@@ -1,0 +1,145 @@
+# Builds Picha.app for Apple silicon and Intel Macs, signs it with a Developer ID, has Apple
+# notarize it, and attaches it to a draft GitHub release. README.md's "Releasing" says how to run
+# it, and which secrets it needs; without them the app is signed ad hoc and isn't notarized.
+name: Release
+
+on:
+  # A tag for the version in Cargo.toml, v0.2.0 for 0.2.0: builds it and drafts its release.
+  push:
+    tags: ["v*"]
+  # Run from the Actions tab: just builds, and keeps the zip with the run.
+  workflow_dispatch:
+
+permissions:
+  contents: write # to draft the release
+
+defaults:
+  run:
+    shell: bash # with pipefail, which GitHub's default shell leaves off
+
+jobs:
+  mac:
+    # Apple silicon, with Xcode 26, whose actool compiles the light and dark icon in
+    # assets/Picha.icon. The Intel half of the program is cross-compiled.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match Cargo.toml's version, $version: tag it v$version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "zip=Picha-$version-mac.zip" >> "$GITHUB_OUTPUT"
+
+      # Secrets can't be tested in a step's `if`, so this says which are set.
+      - name: Check for signing secrets
+        id: secrets
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+        run: |
+          sign=false notarize=false
+          [[ -n $MACOS_CERTIFICATE ]] && sign=true
+          [[ $sign == true && -n $NOTARY_KEY ]] && notarize=true
+          [[ $notarize == true ]] || echo "::warning::No signing or notarizing secrets, so macOS will block this build when it's downloaded. README.md's Releasing section lists the secrets."
+          echo "sign=$sign" >> "$GITHUB_OUTPUT"
+          echo "notarize=$notarize" >> "$GITHUB_OUTPUT"
+
+      # The toolchain rust-toolchain.toml pins; the script adds the two targets.
+      - name: Install Rust
+        run: |
+          rustup toolchain install
+          xcodebuild -version
+
+      # Into a keychain of its own, which codesign may use without asking.
+      - name: Import the Developer ID certificate
+        id: certificate
+        if: steps.secrets.outputs.sign == 'true'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -base64 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<< "$MACOS_CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
+          if [[ -z $identity ]]; then
+            echo "::error::MACOS_CERTIFICATE holds no Developer ID Application certificate with its private key."
+            exit 1
+          fi
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+
+      - name: Build Picha.app
+        env:
+          SIGN_IDENTITY: ${{ steps.certificate.outputs.identity }}
+        run: scripts/mac-app.sh --universal
+
+      - name: Check the app
+        run: |
+          lipo -archs dist/Picha.app/Contents/MacOS/Picha
+          lipo dist/Picha.app/Contents/MacOS/Picha -verify_arch arm64 x86_64
+          codesign --verify --strict --deep --verbose=2 dist/Picha.app
+
+      - name: Zip it
+        run: ditto -c -k --keepParent dist/Picha.app "dist/${{ steps.version.outputs.zip }}"
+
+      # Apple checks the zip; the ticket it issues is then stapled to the app, so Gatekeeper
+      # accepts it offline too, and the app zipped again with the ticket in it.
+      - name: Notarize it
+        if: steps.secrets.outputs.notarize == 'true'
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          ZIP: dist/${{ steps.version.outputs.zip }}
+        run: |
+          key="$RUNNER_TEMP/notary.p8"
+          printf '%s\n' "$NOTARY_KEY" > "$key"
+          auth=(--key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID")
+          result=$(xcrun notarytool submit "$ZIP" "${auth[@]}" --wait --output-format json) || true
+          echo "$result"
+          status=$(jq -r '.status // empty' <<< "$result")
+          if [[ $status != Accepted ]]; then
+            id=$(jq -r '.id // empty' <<< "$result")
+            [[ -n $id ]] && xcrun notarytool log "$id" "${auth[@]}"
+            echo "::error::Notarizing ended ${status:-in an error}; Apple's log is above."
+            exit 1
+          fi
+          rm "$key"
+          xcrun stapler staple dist/Picha.app
+          spctl --assess --type execute --verbose=2 dist/Picha.app
+          rm "$ZIP"
+          ditto -c -k --keepParent dist/Picha.app "$ZIP"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.zip }}
+          path: dist/${{ steps.version.outputs.zip }}
+          if-no-files-found: error
+
+      # A draft, to look over and publish by hand.
+      - name: Draft the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/${{ steps.version.outputs.zip }}" \
+            --draft --title "Picha ${{ steps.version.outputs.version }}" --generate-notes

@@ -132,13 +132,14 @@ cargo run -- photo.jpg --snap out.png --settle
 ## Building the app
 
 ```bash
-scripts/mac-app.sh   # builds dist/Picha.app
+scripts/mac-app.sh               # builds dist/Picha.app, for this Mac's chip
+scripts/mac-app.sh --universal   # for Apple silicon and Intel Macs both
 open dist/Picha.app
 ```
 
 The app runs from wherever it sits; there's nothing to install. It tells macOS it views photos,
-so it's in Finder's Open With menu, but it never takes over as the default app for them. It's
-signed for this Mac only and isn't notarized, so it's not for sharing.
+so it's in Finder's Open With menu, but it never takes over as the default app for them. Built
+here, it's signed for this Mac only and isn't notarized, so it's not for sharing: a release is.
 
 The icon is drawn in `assets/Picha.icon` (light and dark SVGs), with `assets/icon.png` as the
 version older macOS shows. The dark Dock icon on macOS 26 needs Xcode's `actool` to compile; without
@@ -148,3 +149,33 @@ so Finder and the Dock don't keep showing an earlier build's icon.
 
 The bundle's `Info.plist` is `assets/Info.plist`; the script fills in the version from
 `Cargo.toml`.
+
+## Releasing
+
+`.github/workflows/release.yml` builds the app for sharing. Set the version in `Cargo.toml`,
+commit it, and push a tag for it:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+On a Mac in GitHub Actions, with Xcode for the dark icon, it builds the app for Apple silicon and
+Intel Macs, signs it with a Developer ID, has Apple notarize it, and attaches
+`Picha-0.2.0-mac.zip` to a draft release; look the draft over, then publish it. A tag that doesn't
+match `Cargo.toml`'s version fails. Run the workflow from the Actions tab instead to build without
+a release: the zip is kept with the run.
+
+Signing and notarizing need a membership of the Apple Developer Program, and these repository
+secrets (Settings > Secrets and variables > Actions):
+
+| Secret | What |
+| --- | --- |
+| `MACOS_CERTIFICATE` | a Developer ID Application certificate with its private key, exported from Keychain Access as a `.p12`, then base64'd: `base64 -i Certificates.p12 \| pbcopy` |
+| `MACOS_CERTIFICATE_PASSWORD` | the password the `.p12` was exported with |
+| `NOTARY_KEY` | an App Store Connect API key (Users and Access > Integrations), the `.p8` file's text |
+| `NOTARY_KEY_ID` | that key's ID |
+| `NOTARY_ISSUER_ID` | the issuer ID shown above the keys |
+
+Without them it still builds, signed ad hoc, and warns that macOS will block the app when it's
+downloaded, until it's allowed in System Settings > Privacy & Security.
