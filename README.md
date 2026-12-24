@@ -174,7 +174,9 @@ a draft one; look it over, then publish it. A tag that doesn't match `Cargo.toml
 
 From the Actions tab, Run workflow builds again: given a tag, it attaches the app to that tag's
 release, replacing the one there, as when the build after publishing failed; without one, it just
-builds the branch, and keeps the zip with the run.
+builds the branch, and keeps the zip with the run. If a run fails with "The job was not acquired
+by Runner", GitHub had no Apple silicon Mac free: run it again with `macos-26-intel` as the Mac
+to build on.
 
 Signing and notarizing need a membership of the Apple Developer Program, and these repository
 secrets (Settings > Secrets and variables > Actions):

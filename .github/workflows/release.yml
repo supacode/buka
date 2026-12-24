@@ -17,6 +17,11 @@ on:
         description: "Tag to build and attach the app to its release (v0.2.0); leave empty to just build"
         required: false
         default: ""
+      runner:
+        description: "Mac to build on: pick Intel when GitHub is short of Apple silicon ones and runs aren't picked up"
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
 
 permissions:
   contents: write # to attach the app to the release
@@ -27,9 +32,10 @@ defaults:
 
 jobs:
   mac:
-    # Apple silicon, with Xcode 26, whose actool compiles the light and dark icon in
-    # assets/Picha.icon. The Intel half of the program is cross-compiled.
-    runs-on: macos-26
+    # Apple silicon unless a manual run asks for Intel. Both have Xcode 26, whose actool compiles
+    # the light and dark icon in assets/Picha.icon; the other half of the program is
+    # cross-compiled.
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     env:
       # The tag being released: pushed, or asked for in the Actions tab. Empty to just build.
