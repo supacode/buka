@@ -269,6 +269,16 @@ pub fn backing_scale() -> f32 {
     os::backing_scale()
 }
 
+/// The room the window's content has on the screen it opens on, in points: the screen less the
+/// menu bar, the Dock and the window's title bar. In tests there's none unless one says, so
+/// their window keeps the size it opens at.
+pub fn room() -> Option<[f32; 2]> {
+    #[cfg(test)]
+    return ROOM.get();
+    #[cfg(not(test))]
+    os::room()
+}
+
 /// Whether the window floats on top of other apps' windows, as View > Float on Top last left it.
 /// Picha's preferences remember it, so it holds from one photo opened from Finder to the next.
 pub fn floats_on_top() -> bool {
@@ -328,6 +338,9 @@ thread_local! {
 
     /// Whether each test's window floats on top.
     pub static FLOATS_ON_TOP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+
+    /// The room each test's screen has for the window, if it says.
+    pub static ROOM: std::cell::Cell<Option<[f32; 2]>> = const { std::cell::Cell::new(None) };
 }
 
 /// Which app photos open in for a test, and what's asked about it.
@@ -383,8 +396,8 @@ mod os {
     use rune::{MessageButton, MessageDialog};
     use rune_objc::foundation::{NSArray, NSError, NSNotification, NSNotificationCenter, NSURL};
     use rune_objc::{
-        AnyObject, BOOL, NSSize, NSString, RcBlock, Retained, Sel, autoreleasepool, class,
-        from_objc_bool, msg_send, objc_bool, sel,
+        AnyObject, BOOL, NSPoint, NSRect, NSSize, NSString, RcBlock, Retained, Sel,
+        autoreleasepool, class, from_objc_bool, msg_send, objc_bool, sel,
     };
 
     use super::{Icon, Opener, PHOTO_TYPES, Viewer};
@@ -701,6 +714,35 @@ mod os {
                 .fold(0.0, f64::max)
         };
         if most > 0.0 { most as f32 } else { 2.0 }
+    }
+
+    /// `NSWindowStyleMaskTitled | Closable | Miniaturizable | Resizable`: Picha's window.
+    const TITLED_WINDOW: usize = 0b1111;
+
+    pub fn room() -> Option<[f32; 2]> {
+        let content = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(100.0, 100.0));
+        // SAFETY: `+mainScreen` is the screen with the key window or else the menu bar, or nil
+        // with no screen; its `-visibleFrame` leaves out the menu bar and the Dock.
+        // `+frameRectForContentRect:styleMask:` says how large a window is around content, here
+        // how much taller its title bar makes it. Picha asks on the main thread, as AppKit wants.
+        let (visible, frame) = unsafe {
+            let screen: *mut AnyObject = msg_send![class!(NSScreen), mainScreen];
+            if screen.is_null() {
+                return None;
+            }
+            let visible: NSRect = msg_send![screen, visibleFrame];
+            let frame: NSRect = msg_send![
+                class!(NSWindow),
+                frameRectForContentRect: content,
+                styleMask: TITLED_WINDOW
+            ];
+            (visible, frame)
+        };
+        let title_bar = frame.size.height - content.size.height;
+        Some([
+            visible.size.width as f32,
+            (visible.size.height - title_bar) as f32,
+        ])
     }
 
     /// Where Picha's preferences remember whether the window floats on top.

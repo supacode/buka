@@ -11,6 +11,7 @@ mod stage;
 use rune::tok;
 use rune::{Color, Cx, El, el, row};
 
+pub(crate) use browser::SIDEBAR_W;
 pub use browser::{cell_key, thumb_key};
 
 use crate::app::{App, Sidebar};

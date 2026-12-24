@@ -15,10 +15,11 @@
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
 
-use rune_objc::{CFBoolean, CFData, CFDictionary, CFNumber, CFString, CfRef};
+use rune_objc::{CFBoolean, CFData, CFDictionary, CFNumber, CFString, CFURL, CfRef};
 
 use crate::error::Error;
 
@@ -62,6 +63,10 @@ const PREMULTIPLIED_LAST: u32 = 1;
 const OPAQUE: [u32; 3] = [0, 5, 6];
 /// `kCFNumberSInt64Type`.
 const SINT64: isize = 4;
+/// `kCFNumberFloat64Type`.
+const FLOAT64: isize = 6;
+/// The dots an inch an image is taken to have when it doesn't say: a point to each pixel.
+const DPI: f64 = 72.0;
 
 #[link(name = "ImageIO", kind = "framework")]
 unsafe extern "C" {
@@ -71,11 +76,15 @@ unsafe extern "C" {
     static kCGImagePropertyPixelWidth: *const CFString;
     static kCGImagePropertyPixelHeight: *const CFString;
     static kCGImagePropertyOrientation: *const CFString;
+    static kCGImagePropertyDPIWidth: *const CFString;
+    static kCGImagePropertyDPIHeight: *const CFString;
 
     fn CGImageSourceCreateWithData(
         data: *const CFData,
         options: *const CFDictionary,
     ) -> *const Source;
+    fn CGImageSourceCreateWithURL(url: *const CFURL, options: *const CFDictionary)
+    -> *const Source;
     fn CGImageSourceGetCount(source: *const Source) -> usize;
     fn CGImageSourceGetPrimaryImageIndex(source: *const Source) -> usize;
     fn CGImageSourceCopyPropertiesAtIndex(
@@ -159,7 +168,10 @@ pub struct Decoded {
 pub fn decode(bytes: &[u8], inside: [u32; 2]) -> Result<Decoded, Error> {
     let data = CFData::from_bytes(bytes);
     let (owned_source, index) = open(&data)?;
-    let size = upright_size(&owned_source, index).ok_or(Error::NoImage)?;
+    let size = Properties::of(&owned_source, index)
+        .and_then(|p| p.upright())
+        .ok_or(Error::NoImage)?
+        .0;
     let image = scaled(&owned_source, index, longest_inside(size, inside))?;
     let (rgba, width, height, p3) = pixels(&image)?;
     Ok(Decoded {
@@ -181,44 +193,106 @@ pub fn longest_inside(size: [u32; 2], inside: [u32; 2]) -> u32 {
     ((longest * scale).round() as u32).clamp(1, LONGEST)
 }
 
-/// The size of the image at `index`, upright: turned a quarter, as its EXIF orientation says
-/// a phone held sideways took it, it's as tall as it's stored wide.
-fn upright_size(owned_source: &CfRef<Source>, index: usize) -> Option<[u32; 2]> {
-    // SAFETY: the source is live and `index` came from it. The Create Rule makes the
-    // dictionary ours to release, which `CfRef` does.
-    let properties = unsafe {
-        CfRef::from_create_rule(CGImageSourceCopyPropertiesAtIndex(
-            owned_source.as_ptr(),
-            index,
-            ptr::null(),
-        ))
-    }?;
-    let number = |key: *const CFString| -> Option<i64> {
-        // SAFETY: the dictionary is live, and the value it gives back lives as long as it does.
-        let value = unsafe { CFDictionaryGetValue(properties.as_ptr(), key.cast()) };
-        // SAFETY: the value is a live CF object, so it has a type to ask about.
-        if value.is_null() || unsafe { CFGetTypeID(value) != CFNumberGetTypeID() } {
-            return None;
-        }
-        let mut out: i64 = 0;
-        // SAFETY: `value` is a CFNumber, and `out` an i64 for it to be read into.
-        let exact = unsafe { CFNumberGetValue(value, SINT64, (&raw mut out).cast()) };
-        exact.then_some(out)
-    };
+/// How large the image at `path` is meant to be seen, in points, upright, as Preview opens it:
+/// a point to a pixel at the 72 dots an inch cameras and most exports say, half a point at a
+/// Retina screenshot's 144. Only as much of the file is read as says so.
+pub fn natural_size(path: &Path) -> Option<[f32; 2]> {
+    let url = CFURL::from_file_system_representation(path.as_os_str().as_bytes(), false)?;
+    // SAFETY: `url` is a live CFURL, and no options are passed. The Create Rule makes the
+    // result ours to release, which `CfRef` does.
+    let owned_source =
+        unsafe { CfRef::from_create_rule(CGImageSourceCreateWithURL(url.as_ptr(), ptr::null())) }?;
+    let (owned_source, index) = primary(owned_source).ok()?;
+    let properties = Properties::of(&owned_source, index)?;
+    let ([width, height], turned) = properties.upright()?;
     // SAFETY: the keys are constants ImageIO exports, valid for the life of the process.
-    let (width, height, orientation) = unsafe {
+    let dpi = |key| {
+        properties
+            .float(key)
+            .filter(|dpi| *dpi > 0.0)
+            .unwrap_or(DPI)
+    };
+    let (across, down) = unsafe {
         (
-            number(kCGImagePropertyPixelWidth)?,
-            number(kCGImagePropertyPixelHeight)?,
-            number(kCGImagePropertyOrientation),
+            dpi(kCGImagePropertyDPIWidth),
+            dpi(kCGImagePropertyDPIHeight),
         )
     };
-    let (width, height) = (u32::try_from(width).ok()?, u32::try_from(height).ok()?);
-    Some(if matches!(orientation, Some(5..=8)) {
-        [height, width]
+    let (across, down) = if turned {
+        (down, across)
     } else {
-        [width, height]
-    })
+        (across, down)
+    };
+    Some([
+        (f64::from(width) * DPI / across) as f32,
+        (f64::from(height) * DPI / down) as f32,
+    ])
+}
+
+/// The properties of an image in a source: its size, orientation and resolution among them.
+struct Properties(CfRef<CFDictionary>);
+
+impl Properties {
+    fn of(owned_source: &CfRef<Source>, index: usize) -> Option<Self> {
+        // SAFETY: the source is live and `index` came from it. The Create Rule makes the
+        // dictionary ours to release, which `CfRef` does.
+        unsafe {
+            CfRef::from_create_rule(CGImageSourceCopyPropertiesAtIndex(
+                owned_source.as_ptr(),
+                index,
+                ptr::null(),
+            ))
+        }
+        .map(Properties)
+    }
+
+    /// The CFNumber at `key`, read as the CFNumber type `kind` into `out`, if it's there and is
+    /// one that reads as that exactly.
+    fn number(&self, key: *const CFString, kind: isize, out: *mut c_void) -> bool {
+        // SAFETY: the dictionary is live, and the value it gives back lives as long as it does.
+        let value = unsafe { CFDictionaryGetValue(self.0.as_ptr(), key.cast()) };
+        // SAFETY: the value is a live CF object, so it has a type to ask about.
+        if value.is_null() || unsafe { CFGetTypeID(value) != CFNumberGetTypeID() } {
+            return false;
+        }
+        // SAFETY: `value` is a CFNumber, and `out` points to room for a `kind`.
+        unsafe { CFNumberGetValue(value, kind, out) }
+    }
+
+    fn int(&self, key: *const CFString) -> Option<i64> {
+        let mut out: i64 = 0;
+        self.number(key, SINT64, (&raw mut out).cast())
+            .then_some(out)
+    }
+
+    fn float(&self, key: *const CFString) -> Option<f64> {
+        let mut out: f64 = 0.0;
+        self.number(key, FLOAT64, (&raw mut out).cast())
+            .then_some(out)
+    }
+
+    /// The image's size in pixels, upright, and whether it's turned a quarter to be: as its
+    /// EXIF orientation says a phone held sideways took it, it's as tall as it's stored wide.
+    fn upright(&self) -> Option<([u32; 2], bool)> {
+        // SAFETY: the keys are constants ImageIO exports, valid for the life of the process.
+        let (width, height, orientation) = unsafe {
+            (
+                self.int(kCGImagePropertyPixelWidth)?,
+                self.int(kCGImagePropertyPixelHeight)?,
+                self.int(kCGImagePropertyOrientation),
+            )
+        };
+        let (width, height) = (u32::try_from(width).ok()?, u32::try_from(height).ok()?);
+        let turned = matches!(orientation, Some(5..=8));
+        Some((
+            if turned {
+                [height, width]
+            } else {
+                [width, height]
+            },
+            turned,
+        ))
+    }
 }
 
 /// The image at `index`, upright and no more than `longest` pixels on its longer side: decoded
@@ -355,6 +429,11 @@ fn open(data: &CfRef<CFData>) -> Result<(CfRef<Source>, usize), Error> {
     let owned_source =
         unsafe { CfRef::from_create_rule(CGImageSourceCreateWithData(data.as_ptr(), ptr::null())) }
             .ok_or(Error::NotAPhoto)?;
+    primary(owned_source)
+}
+
+/// The source, and the index of its primary image, if it has an image at all.
+fn primary(owned_source: CfRef<Source>) -> Result<(CfRef<Source>, usize), Error> {
     // SAFETY: the source is live.
     if unsafe { CGImageSourceGetCount(owned_source.as_ptr()) } == 0 {
         return Err(Error::NoImage);
@@ -440,6 +519,60 @@ mod tests {
 
     fn png(w: u32, h: u32) -> Vec<u8> {
         rune::encode_png_rgba8(w, h, &[30, 140, 220, 255].repeat((w * h) as usize)).unwrap()
+    }
+
+    #[test]
+    fn an_image_is_meant_to_be_seen_a_point_a_pixel_unless_it_says_otherwise() {
+        let dir = std::env::temp_dir().join(format!("picha-natural-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, bytes: Vec<u8>| {
+            let path = dir.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path
+        };
+        let plain = write("plain.png", png(400, 200));
+        assert_eq!(
+            natural_size(&plain),
+            Some([400.0, 200.0]),
+            "at 72 dots an inch"
+        );
+        // SAFETY: the keys are constants ImageIO exports, valid for the life of the process.
+        let (across, down, orientation) = unsafe {
+            (
+                kCGImagePropertyDPIWidth,
+                kCGImagePropertyDPIHeight,
+                kCGImagePropertyOrientation,
+            )
+        };
+        let retina = transcode(
+            &png(400, 200),
+            "public.png",
+            &[
+                (across, CFNumber::from_i32(144)),
+                (down, CFNumber::from_i32(144)),
+            ],
+        )
+        .unwrap();
+        let retina = write("retina.png", retina);
+        assert_eq!(
+            natural_size(&retina),
+            Some([200.0, 100.0]),
+            "a Retina screenshot's 144"
+        );
+        let sideways = transcode(
+            &png(400, 200),
+            "public.heic",
+            &[(orientation, CFNumber::from_i32(6))],
+        )
+        .unwrap();
+        let sideways = write("sideways.heic", sideways);
+        assert_eq!(natural_size(&sideways), Some([200.0, 400.0]), "upright");
+        assert_eq!(natural_size(&dir.join("missing.png")), None);
+        assert_eq!(
+            natural_size(&write("note.txt", b"not a photo".to_vec())),
+            None
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

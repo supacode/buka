@@ -7,7 +7,7 @@ use rune::{Drag, GesturePhase, MagnifyEvent, Phase, Spring, Tx, WheelEvent, Wind
 
 use super::App;
 use crate::library::thumbs::Thumb;
-use crate::platform::appkit;
+use crate::platform::{appkit, imageio};
 use crate::ui;
 use crate::zoom::{self, Zoom};
 
@@ -408,6 +408,52 @@ impl App {
         appkit::note_floats_on_top(self.on_top);
         if let Some(window) = &self.window {
             window.set_always_on_top(self.on_top);
+        }
+    }
+}
+
+/// How much of the screen's room a photo's window takes at most, across and down, so it opens
+/// with a little of the desktop around it.
+const FILL: f32 = 0.9;
+
+/// The window's content size for a photo meant to be seen `natural` points large, on a screen
+/// with `room` points for it, past `beside` points of sidebar: as large as the photo's meant to
+/// be and in its shape, as far as the room goes, and never smaller than the window can be made.
+pub fn window_for(natural: [f32; 2], room: [f32; 2], beside: f32) -> (f32, f32) {
+    let most = [room[0] * FILL - beside, room[1] * FILL];
+    let scale = (most[0] / natural[0]).min(most[1] / natural[1]).min(1.0);
+    let (w, h) = (
+        (natural[0] * scale).round() + beside,
+        (natural[1] * scale).round(),
+    );
+    (w.max(crate::MIN_SIZE.0), h.max(crate::MIN_SIZE.1))
+}
+
+// The window's size.
+impl App {
+    /// Shapes the window to the photo at `path` as it's opened, from Finder, File > Open or a
+    /// drop, so a wide photo opens in a wide window: as large as it's meant to be seen, as far as
+    /// the screen has room. Stepping through the folder keeps the window as it is, and in full
+    /// screen and the slideshow there's no window to shape. It's simply that size, as the photo
+    /// is simply there; the window's first photo opens it in the middle of the screen.
+    pub(super) fn fit_window(&mut self, path: &Path, tx: &mut Tx) {
+        if self.full_screen.get() || self.slideshow.is_some() {
+            return;
+        }
+        let (Some(natural), Some(room)) = (imageio::natural_size(path), appkit::room()) else {
+            return;
+        };
+        let beside = if self.sidebar == Sidebar::Thumbnails {
+            ui::SIDEBAR_W + 1.0
+        } else {
+            0.0
+        };
+        let (w, h) = window_for(natural, room, beside);
+        // So the photo decodes for the stage it's about to have, not the one it's leaving.
+        self.stage.set([w - beside, h]);
+        tx.resize_window_instant((w, h));
+        if self.shown == 0 {
+            tx.center_window();
         }
     }
 }

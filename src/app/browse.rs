@@ -174,6 +174,7 @@ impl App {
     pub fn open(&mut self, path: PathBuf, tx: &mut Tx) {
         self.remember(&path);
         self.list(&path);
+        self.fit_window(&path, tx);
         self.present(path, tx);
     }
 
@@ -384,6 +385,7 @@ impl App {
             (Show::First, Ok(photos)) if !photos.is_empty() => {
                 let first = photos[0].clone();
                 self.browsed = Some(Browsed { source, photos });
+                self.fit_window(&first, tx);
                 self.present(first, tx);
             }
             (Show::First, unread) => self.tell(nothing_in(&source, unread.err()), tx),

@@ -4,7 +4,10 @@ Picha is a minimal, native photo viewer for macOS, written in Rust with
 [Rune](https://github.com/anomalyco/rune).
 
 - Open a photo with File > Open… (⌘O) or Open Recent, by dropping it on the window or its Dock
-  icon, from Finder's Open With, or by naming it on the command line.
+  icon, from Finder's Open With, or by naming it on the command line. The window opens in the
+  photo's shape, as large as it's meant to be seen, a point to a pixel at 72 dots an inch as
+  Preview does, so far as the screen has room; stepping on keeps it that size. The photo's name
+  is in the title bar above it.
 - Step through the other photos in the same folder, in Finder's order, with the arrow keys or the
   frosted dock along the bottom of the window. The photos either side decode ahead, so each step
   shows at once.

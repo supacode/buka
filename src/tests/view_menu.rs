@@ -333,7 +333,7 @@ fn float_on_top_floats_the_window_and_holds_for_the_next_photo() {
         "Picha's preferences remember it"
     );
     assert!(
-        App::new(None).menu_shape().on_top,
+        App::new(None, crate::SIZE).menu_shape().on_top,
         "the next window floats too"
     );
 

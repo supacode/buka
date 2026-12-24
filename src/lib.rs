@@ -26,7 +26,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use app::App;
-use rune::AppSpec;
+use platform::{appkit, imageio};
+use rune::{AppSpec, Chrome};
 
 /// The app's name, which macOS never translates.
 pub const NAME: &str = "Picha";
@@ -34,40 +35,54 @@ pub const NAME: &str = "Picha";
 /// How long a headless `--snap --settle` run waits for the photo to decode before capturing.
 const SETTLE: Duration = Duration::from_secs(10);
 
-/// The window's size when it opens, and the least it can be made.
+/// The window's size when it opens with no photo, or one it can't tell the size of, and the
+/// least it can be made.
 const SIZE: (f32, f32) = (960.0, 680.0);
 const MIN_SIZE: (f32, f32) = (360.0, 260.0);
+
+/// The window: an ordinary titled one, its title bar above the photo and showing its name, the
+/// three buttons in it and not over the photo.
+const CHROME: Chrome = Chrome {
+    full_size_content: false,
+    ..Chrome::DEFAULT
+};
 
 /// The app, opening on `first` if a photo was named.
 fn build(first: Option<PathBuf>) -> rune::App<App> {
     let title = first
         .as_deref()
         .map_or_else(|| NAME.to_string(), app::title);
+    // A photo named at launch opens the window in its shape, as one opened later shapes it.
+    let size = first
+        .as_deref()
+        .and_then(|path| {
+            let natural = imageio::natural_size(path)?;
+            Some(app::window_for(natural, appkit::room()?, 0.0))
+        })
+        .unwrap_or(SIZE);
     let spec = AppSpec {
         min_size: Some(MIN_SIZE),
         setup: Some(App::setup),
         poll: Some(App::poll),
         on_key: Some(App::key),
-        ..AppSpec::without_init(title, SIZE, ui::view)
+        ..AppSpec::without_init(title, size, ui::view)
     };
     // The menus as they are before the window is up; the app sets them again as photos open.
     let shape = menu::Shape {
         photo: first.is_some(),
-        recent: platform::appkit::recent(),
-        openers: first
-            .as_deref()
-            .map(platform::appkit::openers)
-            .unwrap_or_default(),
+        recent: appkit::recent(),
+        openers: first.as_deref().map(appkit::openers).unwrap_or_default(),
         fitted: true,
         dock: true,
         ..menu::Shape::default()
     };
     let (items, _) = menu::items(&shape);
     let app = spec
-        .with_init(move || App::new(first))
+        .with_init(move || App::new(first, size))
         .on_open_files(App::open_files)
         .on_focus(App::focused)
-        .settle_ready(SETTLE, App::settled);
+        .settle_ready(SETTLE, App::settled)
+        .chrome(CHROME);
     items.into_iter().fold(app, rune::App::menu_item)
 }
 
@@ -80,7 +95,7 @@ pub fn start() {
     // The menu bar reads in the language macOS runs Picha in, Rune's own items too.
     i18n::init();
     platform::show_icon();
-    platform::appkit::leave_out_emoji_palette();
+    appkit::leave_out_emoji_palette();
     let app = build(first);
     let handle = app.handle();
     app.on_ready(move |window| {

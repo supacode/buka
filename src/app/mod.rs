@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use rune::{AppHandle, ImageCache, Key, KeyEvent, Tx, Waker, WindowHandle};
 
 pub use browse::Decode;
-pub use view::Sidebar;
+pub use view::{Sidebar, window_for};
 
 use browse::{Browsed, Decodes, Listing};
 use file::Openers;
@@ -128,7 +128,8 @@ impl MenuBar {
 }
 
 impl App {
-    pub fn new(first: Option<PathBuf>) -> Self {
+    /// The app, opening on `first` if a photo was named, in a window `size` points.
+    pub fn new(first: Option<PathBuf>, size: (f32, f32)) -> Self {
         Self {
             work: Work::new(),
             cache: None,
@@ -152,7 +153,7 @@ impl App {
             slideshow: None,
             full_screen: Cell::new(false),
             // The window's, until it's laid out.
-            stage: Cell::new([crate::SIZE.0, crate::SIZE.1]),
+            stage: Cell::new([size.0, size.1]),
             backing: appkit::backing_scale(),
             on_top: appkit::floats_on_top(),
             window: None,

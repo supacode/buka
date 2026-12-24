@@ -8,7 +8,7 @@ use crate::app::{self, App};
 use crate::library::thumbs::Thumb;
 
 /// The sidebar's width, a row's height in it, and the box a thumbnail fits in there.
-pub(super) const SIDEBAR_W: f32 = 168.0;
+pub(crate) const SIDEBAR_W: f32 = 168.0;
 const ROW_H: f32 = 126.0;
 const SIDE_BOX: [f32; 2] = [124.0, 92.0];
 

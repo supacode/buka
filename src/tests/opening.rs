@@ -1,7 +1,11 @@
 //! Opening photos: at launch, from the Open dialog, dropped on the window or handed over by
 //! macOS; and those that won't open.
 
+use rune::Key;
+
 use super::{Scratch, Window};
+use crate::app;
+use crate::platform::appkit;
 
 #[test]
 fn with_no_photo_it_offers_to_open_one() {
@@ -108,5 +112,50 @@ fn a_cameras_photo_is_decoded_only_as_large_as_the_window_shows_it() {
         w.decoded(),
         Some([1920, 640]),
         "fitted to the stage's pixels"
+    );
+}
+
+/// A MacBook's screen, less the menu bar, the Dock and a window's title bar.
+const ROOM: [f32; 2] = [1512.0, 859.0];
+
+#[test]
+fn a_photo_opens_its_window_in_its_shape_as_large_as_the_screen_has_room_for() {
+    // 2540 by 1520 points at 72 dots an inch, wider than the screen: as large as fits.
+    assert_eq!(
+        app::window_for([2540.0, 1520.0], ROOM, 0.0),
+        (1292.0, 773.0)
+    );
+    // With room to spare, as large as it's meant to be.
+    assert_eq!(app::window_for([800.0, 450.0], ROOM, 0.0), (800.0, 450.0));
+    // The sidebar beside it, too.
+    assert_eq!(app::window_for([800.0, 450.0], ROOM, 169.0), (969.0, 450.0));
+    // Something tiny, in as small a window as there can be.
+    assert_eq!(app::window_for([40.0, 30.0], ROOM, 0.0), crate::MIN_SIZE);
+}
+
+#[test]
+fn a_photo_dropped_on_the_window_shapes_it_and_stepping_on_keeps_it() {
+    let dir = Scratch::new("shape");
+    let wide = dir.photo("a-wide.png", 2540, 1520);
+    dir.photo("b-tall.png", 1000, 2000);
+    appkit::ROOM.set(Some(ROOM));
+    let mut w = Window::open(None);
+    w.drop_on(wide);
+    // What's asked of the window, as macOS would be asked to resize it.
+    let asked = w.rt.host.window_frame.take().expect("the window is shaped");
+    assert_eq!(asked.size, Some((1292.0, 773.0)), "wide, as the photo is");
+    assert!(
+        !asked.animate,
+        "simply that size, as the photo is simply there"
+    );
+    assert!(
+        asked.center,
+        "the window's first photo opens it in the middle of the screen"
+    );
+    w.press(Key::Right);
+    assert_eq!(w.showing().as_deref(), Some("b-tall.png"));
+    assert!(
+        w.rt.host.window_frame.is_none(),
+        "stepping on keeps the window as it was"
     );
 }
