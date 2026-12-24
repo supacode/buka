@@ -1,4 +1,4 @@
-//! Work done off the UI thread: listing folders, rewriting HEICs, exporting, making thumbnails
+//! Work done off the UI thread: listing folders, decoding photos, exporting, making thumbnails
 //! and waiting for macOS to make Picha the app photos open in.
 //! Each job hands what it finishes back to the window, which takes it in as it polls.
 
@@ -12,6 +12,7 @@ use rune::Waker;
 use crate::error::Error;
 use crate::library::Source;
 use crate::library::thumbs::Deliver;
+use crate::platform::imageio;
 
 /// What a job hands back.
 pub enum Done {
@@ -19,9 +20,10 @@ pub enum Done {
         source: Source,
         photos: io::Result<Vec<PathBuf>>,
     },
-    Converted {
+    /// A camera's photo ImageIO decoded.
+    Decoded {
         path: PathBuf,
-        jpeg: Result<Vec<u8>, Error>,
+        photo: Result<imageio::Decoded, Error>,
     },
     Exported {
         to: PathBuf,

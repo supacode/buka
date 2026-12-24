@@ -1,13 +1,17 @@
 //! Which photo is on screen, among the others browsed: those in its folder, or in a folder or
 //! group dropped on the window. Opening photos, stepping to the next or the one before, and
 //! decoding those either side ahead, so a step shows the next one at once.
+//!
+//! A camera's photo, JPEG or HEIC, is decoded by ImageIO only as large as the stage shows it
+//! (see `imageio`), and again as large as needed when it's zoomed in or the window grows, or
+//! smaller when the window shrinks to well under it. Rune decodes the rest whole.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use rune::{Image, ImageCache, Tx};
+use rune::{ColorGamut, Image, ImageCache, Pixels, Tx};
 
-use super::work::Done;
+use super::work::{Done, Work};
 use super::{App, title};
 use crate::error::Error;
 use crate::i18n::t;
@@ -15,23 +19,70 @@ use crate::library::{Source, folder};
 use crate::platform::imageio;
 use crate::zoom::Zoom;
 
+/// How much smaller than it's shown a camera's photo can be decoded before it's decoded again:
+/// a twentieth, which doesn't show, and which keeps a decode a pixel short of what was asked for
+/// from being asked for again and again.
+const SOFT: f64 = 0.95;
+/// How much larger than it's shown, fitted, it can be decoded before it's decoded smaller.
+const WASTEFUL: u32 = 2;
+
 /// A photo's decode, as far as it has got.
 pub enum Decode {
-    /// A HEIC being rewritten for Rune, off the UI thread.
-    Converting,
-    /// Rune's decode, which says whether it's done and whether it failed.
+    /// A camera's photo ImageIO is decoding, off the UI thread.
+    Decoding,
+    /// A camera's photo ImageIO has decoded.
+    Photo(Photo),
+    /// Rune's decode of any other photo, which says whether it's done and whether it failed.
     Image(Image),
     Failed(Error),
 }
 
 impl Decode {
-    /// Whether it's done: decoded, or failed.
+    /// Whether it's done: decoded, at the size it's shown, or failed.
     pub fn done(&self) -> bool {
         match self {
-            Decode::Converting => false,
-            Decode::Image(image) => image.is_ready() || image.error().is_some(),
+            Decode::Decoding => false,
+            Decode::Photo(photo) => !photo.redecoding,
             Decode::Failed(_) => true,
+            Decode::Image(image) => image.is_ready() || image.error().is_some(),
         }
+    }
+}
+
+/// A camera's photo, decoded only as large as it's shown.
+pub struct Photo {
+    pub pixels: Pixels,
+    /// How many pixels were decoded, upright.
+    pub decoded: [u32; 2],
+    /// The photo's own size, upright.
+    pub size: [u32; 2],
+    /// Whether it's being decoded again, at another size, to take these pixels' place.
+    redecoding: bool,
+}
+
+impl Photo {
+    fn new(decoded: imageio::Decoded) -> Self {
+        let mut photo = Photo {
+            pixels: Pixels::new(),
+            decoded: [0, 0],
+            size: decoded.size,
+            redecoding: false,
+        };
+        photo.set(decoded);
+        photo
+    }
+
+    /// Puts `decoded` in place of the pixels there were: the same photo, simply sharper or
+    /// smaller.
+    fn set(&mut self, decoded: imageio::Decoded) {
+        let gamut = if decoded.p3 {
+            ColorGamut::DisplayP3
+        } else {
+            ColorGamut::Srgb
+        };
+        self.decoded = [decoded.width, decoded.height];
+        self.pixels
+            .set_gamut(decoded.width, decoded.height, decoded.rgba, gamut);
     }
 }
 
@@ -77,19 +128,29 @@ impl Decodes {
         }
     }
 
-    /// Takes in the JPEG macOS rewrote `path` as, if it's still wanted, returning whether it was.
-    fn converted(&mut self, cache: &ImageCache, path: &Path, jpeg: Result<Vec<u8>, Error>) -> bool {
-        let Some((_, decode)) = self
-            .0
-            .iter_mut()
-            .find(|(p, d)| p == path && matches!(d, Decode::Converting))
-        else {
+    fn get_mut(&mut self, path: &Path) -> Option<&mut Decode> {
+        self.0.iter_mut().find(|(p, _)| p == path).map(|(_, d)| d)
+    }
+
+    /// Takes in what ImageIO decoded `path` as, if it's still wanted, returning whether it
+    /// changed what's drawn. A photo decoded again that fails to be keeps the pixels it had.
+    fn decoded(&mut self, path: &Path, photo: Result<imageio::Decoded, Error>) -> bool {
+        let Some(decode) = self.get_mut(path) else {
             return false;
         };
-        *decode = match jpeg {
-            Ok(bytes) => Decode::Image(cache.load(bytes)),
-            Err(why) => Decode::Failed(why),
-        };
+        match (decode, photo) {
+            (decode @ Decode::Decoding, Ok(photo)) => *decode = Decode::Photo(Photo::new(photo)),
+            (decode @ Decode::Decoding, Err(why)) => *decode = Decode::Failed(why),
+            (Decode::Photo(shown), Ok(photo)) => {
+                shown.redecoding = false;
+                shown.set(photo);
+            }
+            (Decode::Photo(shown), Err(_)) => {
+                shown.redecoding = false;
+                return false;
+            }
+            _ => return false,
+        }
         true
     }
 
@@ -222,15 +283,58 @@ impl App {
         self.decodes.clear();
     }
 
-    /// Starts decoding the photo on screen and those either side, and lets go of any others.
+    /// Starts decoding the photo on screen and those either side, each as large as the stage
+    /// shows it, and lets go of any others.
     fn load(&mut self) {
         let wanted = [self.current.as_ref(), self.neighbour(-1), self.neighbour(1)]
             .into_iter()
             .flatten()
             .cloned()
             .collect();
+        let inside = self.stage_pixels();
         let (cache, work) = (self.cache.as_ref(), &self.work);
-        self.decodes.keep(wanted, |path| start(cache, work, path));
+        self.decodes
+            .keep(wanted, |path| start(cache, work, path, inside));
+    }
+
+    /// Decodes the camera's photo on screen again if it's shown much larger or smaller than it
+    /// was decoded: zoomed in, or with the window grown, it would show soft; fitted to a window
+    /// made much smaller, it would hold pixels it doesn't show.
+    pub(super) fn redecode(&mut self) {
+        let Some(path) = self.current.clone() else {
+            return;
+        };
+        let Some(Decode::Photo(photo)) = self.decodes.get(&path) else {
+            return;
+        };
+        let inside = self.needed(photo.size);
+        let Some(Decode::Photo(photo)) = self.decodes.get_mut(&path) else {
+            return;
+        };
+        if photo.redecoding {
+            return;
+        }
+        let want = imageio::longest_inside(photo.size, inside);
+        let have = photo.decoded[0].max(photo.decoded[1]);
+        let soft = f64::from(have) < f64::from(want) * SOFT;
+        let wasteful = self.zoom == Zoom::Fit && have > want * WASTEFUL;
+        if soft || wasteful {
+            photo.redecoding = true;
+            decode(&self.work, &path, inside);
+        }
+    }
+
+    /// The pixels a photo `size` pixels needs decoded to show sharp as it's zoomed: fitted, the
+    /// stage's; zoomed, as many as there are on screen to each of its own, up to all of them.
+    fn needed(&self, size: [u32; 2]) -> [u32; 2] {
+        match self.zoom {
+            Zoom::Fit => self.stage_pixels(),
+            Zoom::At { scale, .. } => {
+                let on_screen = (scale * self.backing).min(1.0);
+                let longest = (size[0].max(size[1]) as f32 * on_screen).ceil() as u32;
+                [longest, longest]
+            }
+        }
     }
 
     /// Lists the folder `path` is in. A different folder from the one browsed before takes its
@@ -287,13 +391,10 @@ impl App {
         true
     }
 
-    /// Takes in a HEIC macOS rewrote, returning whether it's the photo on screen.
-    pub(super) fn converted(&mut self, path: &Path, jpeg: Result<Vec<u8>, Error>) -> bool {
-        let Some(cache) = &self.cache else {
-            return false;
-        };
-        // The window may have moved on from this photo while it was converting.
-        self.decodes.converted(cache, path, jpeg) && self.current.as_deref() == Some(path)
+    /// Takes in a photo ImageIO decoded, returning whether it's the one on screen.
+    pub(super) fn decoded(&mut self, path: &Path, photo: Result<imageio::Decoded, Error>) -> bool {
+        // The window may have moved on from this photo while it was decoding.
+        self.decodes.decoded(path, photo) && self.current.as_deref() == Some(path)
     }
 }
 
@@ -312,22 +413,28 @@ fn nothing_in(source: &Source, why: Option<io::Error>) -> String {
     }
 }
 
-/// Starts decoding the photo at `path`: Rune decodes most photos itself, and macOS rewrites a
-/// HEIC as a JPEG for it first.
-fn start(cache: Option<&ImageCache>, work: &super::work::Work, path: &Path) -> Decode {
-    let Some(cache) = cache else {
-        return Decode::Failed(Error::NotReady);
-    };
-    if !folder::is_heic(path) {
-        // The size and scale matter only to SVGs, which Picha doesn't open.
-        return Decode::Image(cache.file(path, 0.0, 1.0));
+/// Starts decoding the photo at `path`: a camera's with ImageIO, as large as fits `inside`
+/// pixels; any other whole with Rune.
+fn start(cache: Option<&ImageCache>, work: &Work, path: &Path, inside: [u32; 2]) -> Decode {
+    if folder::is_cameras(path) {
+        decode(work, path, inside);
+        return Decode::Decoding;
     }
+    match cache {
+        // The size and scale matter only to SVGs, which Picha doesn't open.
+        Some(cache) => Decode::Image(cache.file(path, 0.0, 1.0)),
+        None => Decode::Failed(Error::NotReady),
+    }
+}
+
+/// Decodes the camera's photo at `path` with ImageIO, as large as fits `inside` pixels, off the
+/// UI thread.
+fn decode(work: &Work, path: &Path, inside: [u32; 2]) {
     let path = path.to_path_buf();
     work.spawn(move || {
-        let jpeg = std::fs::read(&path)
+        let photo = std::fs::read(&path)
             .map_err(Error::from)
-            .and_then(|bytes| imageio::to_jpeg(&bytes));
-        Done::Converted { path, jpeg }
+            .and_then(|bytes| imageio::decode(&bytes, inside));
+        Done::Decoded { path, photo }
     });
-    Decode::Converting
 }

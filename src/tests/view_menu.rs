@@ -320,3 +320,26 @@ fn float_on_top_floats_the_window_and_holds_for_the_next_photo() {
     assert!(!w.checked("float-on-top"));
     assert!(!appkit::FLOATS_ON_TOP.get());
 }
+
+#[test]
+fn zoomed_in_a_cameras_photo_is_decoded_whole_in_place() {
+    let dir = Scratch::new("camera-zoom");
+    let mut w = Window::open(Some(dir.jpeg("DSC_0001.JPG", 3000, 1000)));
+    assert_eq!(w.decoded(), Some([1920, 640]));
+    let shown = w.rt.state.shown();
+
+    w.choose("actual-size");
+    assert_eq!(
+        w.decoded(),
+        Some([3000, 1000]),
+        "every pixel, at a point to a pixel"
+    );
+    assert_eq!(w.rt.state.shown(), shown, "the same photo, simply sharper");
+
+    w.choose("zoom-to-fit");
+    assert_eq!(
+        w.decoded(),
+        Some([3000, 1000]),
+        "fitted again, it isn't decoded over for a photo less than twice the stage"
+    );
+}

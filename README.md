@@ -16,8 +16,12 @@ Picha is a minimal, native photo viewer for macOS, written in Rust with
   photo at its actual size, and another fits it again. Each photo opens fitted.
 - See the folder as thumbnails down the side, or as a contact sheet, and play it as a slideshow.
 - JPEG, PNG, GIF, WebP, BMP, and HEIC and HEIF as iPhones take them, decoded off the UI thread and
-  turned upright by their EXIF orientation. macOS's ImageIO reads HEIC, and makes the thumbnails
-  (`src/platform/imageio.rs`); Rune decodes the rest.
+  turned upright by their EXIF orientation. macOS's ImageIO decodes cameras' photos, JPEG and
+  HEIC, only as large as the window shows them, so a 36-megapixel JPEG opens in about 45 ms
+  where decoding it whole took 270; zoomed in, or with the window made larger, it's decoded
+  again as large as it's shown, up to every pixel, in place. Colours past sRGB, as an iPhone's,
+  stay Display P3. ImageIO makes the thumbnails too (`src/platform/imageio.rs`); Rune decodes
+  the rest, whole.
 - Each photo is simply there in place of the one before, however it's reached: nothing slides,
   fades or morphs, in the slideshow either.
 - Picha can be the app photos open in from Finder and other apps. It asks the once, the first

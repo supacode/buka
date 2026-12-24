@@ -18,12 +18,13 @@ use crate::library;
 
 pub fn view(app: &App, cx: &mut Cx<App>) -> El {
     app.saw_full_screen(cx.is_full_screen());
+    let (w, h) = cx.window_size();
     if app.in_slideshow() {
+        app.saw_stage([w, h]);
         return stage::slideshow(app);
     }
     let dark = cx.system_dark();
     let t = tok::theme(dark);
-    let (w, h) = cx.window_size();
     let listed = app.position().is_some();
     let thumbnails = listed && app.sidebar() == Sidebar::Thumbnails;
     let sheet = listed && app.sidebar() == Sidebar::ContactSheet;
@@ -53,6 +54,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
     window = if sheet {
         window.child(browser::contact_sheet(app, dark))
     } else {
+        app.saw_stage([w - left, h]);
         window.child(stage::stage(app, &t, dark, [w - left, h]))
     };
     if let Some(dock) = dock::dock(app, &t, dark, left) {

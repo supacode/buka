@@ -9,7 +9,8 @@
 //! - the symbols beside the menu bar's items;
 //! - an Edit menu without Emoji & Symbols;
 //! - which app photos open in, and asking for it to be Picha;
-//! - remembering whether the window floats on top.
+//! - remembering whether the window floats on top;
+//! - how many pixels the screens have to a point.
 //!
 //! Tests reach macOS only to read words. Printing is written down for the test to read, Open
 //! With offers Preview alone, the recent list is left alone, the language is English, and which
@@ -257,6 +258,15 @@ pub fn ask_to_be_default() -> bool {
     });
     #[cfg(not(test))]
     os::ask_to_be_default()
+}
+
+/// How many pixels the sharpest screen has to a point: 2 on a Retina display. Photos are decoded
+/// for it, so none shows soft on any screen.
+pub fn backing_scale() -> f32 {
+    #[cfg(test)]
+    return 2.0;
+    #[cfg(not(test))]
+    os::backing_scale()
 }
 
 /// Whether the window floats on top of other apps' windows, as View > Float on Top last left it.
@@ -670,6 +680,27 @@ mod os {
         unsafe {
             let (): () = msg_send![defaults(), setBool: objc_bool(true), forKey: key.as_objc_ptr()];
         }
+    }
+
+    pub fn backing_scale() -> f32 {
+        // SAFETY: `+screens` is an NSArray of NSScreens, each of which answers
+        // `-backingScaleFactor`; Picha asks on the main thread, as AppKit wants.
+        let most = unsafe {
+            let screens: *mut AnyObject = msg_send![class!(NSScreen), screens];
+            let count: usize = if screens.is_null() {
+                0
+            } else {
+                msg_send![screens, count]
+            };
+            (0..count)
+                .map(|i| {
+                    let screen: *mut AnyObject = msg_send![screens, objectAtIndex: i];
+                    let scale: f64 = msg_send![screen, backingScaleFactor];
+                    scale
+                })
+                .fold(0.0, f64::max)
+        };
+        if most > 0.0 { most as f32 } else { 2.0 }
     }
 
     /// Where Picha's preferences remember whether the window floats on top.

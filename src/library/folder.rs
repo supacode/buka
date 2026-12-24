@@ -7,8 +7,8 @@ use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
 
-/// The photos Picha opens, by extension. Rune decodes most of them itself, off the UI thread,
-/// and macOS reads HEIC and HEIF for it (see `imageio`).
+/// The photos Picha opens, by extension. macOS's ImageIO decodes cameras' (see `imageio`), and
+/// Rune the rest, both off the UI thread.
 pub const KINDS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif"];
 
 /// Whether Picha shows `path` among a folder's photos.
@@ -16,9 +16,10 @@ pub fn is_photo(path: &Path) -> bool {
     !name(path).starts_with('.') && has_extension(path, KINDS)
 }
 
-/// Whether `path` is a HEIC or HEIF, which macOS reads for Rune.
-pub fn is_heic(path: &Path) -> bool {
-    has_extension(path, &["heic", "heif"])
+/// Whether `path` is a camera's photo, JPEG, HEIC or HEIF, which ImageIO decodes only as large
+/// as it's shown.
+pub fn is_cameras(path: &Path) -> bool {
+    has_extension(path, &["jpg", "jpeg", "heic", "heif"])
 }
 
 fn has_extension(path: &Path, kinds: &[&str]) -> bool {
@@ -145,6 +146,7 @@ mod tests {
         assert!(!is_photo(Path::new("/a/notes.txt")));
         assert!(!is_photo(Path::new("/a/._IMG_1.jpg")));
         assert!(!is_photo(Path::new("/a/jpg")));
-        assert!(is_heic(Path::new("x.heif")) && !is_heic(Path::new("x.jpg")));
+        assert!(is_cameras(Path::new("x.heif")) && is_cameras(Path::new("x.JPG")));
+        assert!(!is_cameras(Path::new("x.png")));
     }
 }

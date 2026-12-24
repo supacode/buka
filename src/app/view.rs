@@ -116,14 +116,27 @@ impl App {
         self.zoom
     }
 
-    /// The photo on screen's size in pixels, once it's decoded.
+    /// The photo on screen's size in pixels, once it's decoded: its own, however small it was
+    /// decoded.
     pub fn photo_size(&self) -> Option<[f32; 2]> {
-        match self.decode()? {
-            super::Decode::Image(image) if image.error().is_none() => {
-                image.size().map(|[w, h]| [w as f32, h as f32])
-            }
-            _ => None,
-        }
+        let [w, h] = match self.decode()? {
+            super::Decode::Photo(photo) => photo.size,
+            super::Decode::Image(image) if image.error().is_none() => image.size()?,
+            _ => return None,
+        };
+        Some([w as f32, h as f32])
+    }
+
+    /// The view says how large the stage is, in points, which only it is told.
+    pub fn saw_stage(&self, size: [f32; 2]) {
+        self.stage.set(size);
+    }
+
+    /// The stage's size in pixels, on the sharpest screen.
+    pub(super) fn stage_pixels(&self) -> [u32; 2] {
+        let [w, h] = self.stage.get();
+        let pixels = |points: f32| ((points * self.backing).ceil() as u32).max(1);
+        [pixels(w), pixels(h)]
     }
 
     /// Whether there's a photo on screen to zoom.

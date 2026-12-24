@@ -70,6 +70,10 @@ pub struct App {
     slideshow: Option<Slideshow>,
     /// Whether the window is full screen, as the view last saw.
     full_screen: Cell<bool>,
+    /// The stage's size in points, as the view last laid it out: what photos are decoded for.
+    stage: Cell<[f32; 2]>,
+    /// How many pixels the sharpest screen has to a point.
+    backing: f32,
     /// Whether the window floats on top of other apps' windows: View > Float on Top.
     on_top: bool,
     /// The window, to float it on top; none in tests.
@@ -147,6 +151,9 @@ impl App {
             dock: true,
             slideshow: None,
             full_screen: Cell::new(false),
+            // The window's, until it's laid out.
+            stage: Cell::new([crate::SIZE.0, crate::SIZE.1]),
+            backing: appkit::backing_scale(),
             on_top: appkit::floats_on_top(),
             window: None,
             closing_at: None,
@@ -223,7 +230,7 @@ impl App {
         while let Some(done) = self.work.next_done() {
             changed |= match done {
                 Done::Listed { source, photos } => self.listed(source, photos, tx),
-                Done::Converted { path, jpeg } => self.converted(&path, jpeg),
+                Done::Decoded { path, photo } => self.decoded(&path, photo),
                 Done::Exported { to, result } => self.exported(&to, result, tx),
                 Done::MadeDefault { result } => self.made_default(result, tx),
                 Done::Thumbnail { path, jpeg } => match &self.cache {
@@ -242,6 +249,7 @@ impl App {
             changed = true;
         }
         changed |= self.run_slideshow(clock, tx);
+        self.redecode();
         self.close_when_faded(clock, tx);
         self.sync_menu();
         changed

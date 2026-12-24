@@ -128,10 +128,16 @@ impl Window {
         Some(crate::app::title(self.rt.state.current()?))
     }
 
-    /// The photo on screen's size in pixels, once decoded.
+    /// The photo on screen's own size in pixels, once decoded.
     fn size(&self) -> Option<[u32; 2]> {
+        let [w, h] = self.rt.state.photo_size()?;
+        Some([w as u32, h as u32])
+    }
+
+    /// How many of the camera's photo on screen's pixels were decoded.
+    fn decoded(&self) -> Option<[u32; 2]> {
         match self.rt.state.decode()? {
-            Decode::Image(image) => image.size(),
+            Decode::Photo(photo) => Some(photo.decoded),
             _ => None,
         }
     }
@@ -229,6 +235,11 @@ impl Scratch {
     /// A `w` by `h` PNG of one colour.
     fn photo(&self, name: &str, w: u32, h: u32) -> PathBuf {
         self.file(name, &png(w, h))
+    }
+
+    /// A `w` by `h` JPEG, as a camera writes one.
+    fn jpeg(&self, name: &str, w: u32, h: u32) -> PathBuf {
+        self.file(name, &crate::platform::imageio::jpeg_for_test(&png(w, h)))
     }
 
     /// A `w` by `h` HEIC, as an iPhone writes one, turned by EXIF `orientation`.

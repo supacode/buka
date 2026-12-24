@@ -96,3 +96,17 @@ fn photos_macos_hands_over_are_opened() {
     assert_eq!(w.showing().as_deref(), Some("a.png"));
     assert_eq!(w.place(), Some((1, 2)));
 }
+
+#[test]
+fn a_cameras_photo_is_decoded_only_as_large_as_the_window_shows_it() {
+    let dir = Scratch::new("camera");
+    // The stage is 960 by 680 points, 1920 by 1360 pixels on a Retina screen.
+    let w = Window::open(Some(dir.jpeg("DSC_0001.JPG", 3000, 1000)));
+    assert!(w.shows("photo"));
+    assert_eq!(w.size(), Some([3000, 1000]), "its own size");
+    assert_eq!(
+        w.decoded(),
+        Some([1920, 640]),
+        "fitted to the stage's pixels"
+    );
+}

@@ -5,7 +5,7 @@
 //! place of the one before: it never slides, fades or morphs out of it.
 
 use rune::tok::{self, type_};
-use rune::{Color, Cursor, Drag, El, Image, SurfaceFit, TextStyle, Transition, Tx, col, el, text};
+use rune::{Color, Cursor, Drag, El, Pixels, SurfaceFit, TextStyle, Transition, Tx, col, el, text};
 
 use crate::app::{self, App, Decode};
 use crate::i18n::t;
@@ -15,11 +15,12 @@ use crate::i18n::t;
 pub(super) fn stage(app: &App, t: &tok::Theme, dark: bool, size: [f32; 2]) -> El {
     let shown = match (app.current(), app.decode()) {
         (Some(path), Some(decode)) => match decode {
-            // Nothing to draw until macOS has read it; that takes a moment.
-            Decode::Converting => el().w_full().h_full(),
+            // Nothing to draw until macOS has decoded it; that takes a moment.
+            Decode::Decoding => el().w_full().h_full(),
+            Decode::Photo(shown) => photo(app, &shown.pixels, &app::title(path), size),
             Decode::Image(image) => match image.error() {
                 Some(why) => failed(t, &app::title(path), &why.to_string()),
-                None => photo(app, image, &app::title(path), size),
+                None => photo(app, image.pixels(), &app::title(path), size),
             },
             Decode::Failed(why) => failed(t, &app::title(path), &why.to_string()),
         },
@@ -57,13 +58,18 @@ pub(super) fn stage(app: &App, t: &tok::Theme, dark: bool, size: [f32; 2]) -> El
 
 /// A slideshow: the photo alone, fitted, on black, without the pointer.
 pub(super) fn slideshow(app: &App) -> El {
-    let photo = match app.decode() {
-        Some(Decode::Image(image)) if image.error().is_none() => el()
+    let pixels = match app.decode() {
+        Some(Decode::Photo(shown)) => Some(&shown.pixels),
+        Some(Decode::Image(image)) if image.error().is_none() => Some(image.pixels()),
+        _ => None,
+    };
+    let photo = match pixels {
+        Some(pixels) => el()
             .key("photo")
             .w_full()
             .h_full()
-            .pixels_fit(image.pixels(), SurfaceFit::Fit),
-        _ => el(),
+            .pixels_fit(pixels, SurfaceFit::Fit),
+        None => el(),
     };
     el().key("slideshow")
         .w_full()
@@ -86,17 +92,15 @@ fn frame(app: &App, content: El) -> El {
         .child(content)
 }
 
-/// The photo, where its zoom puts it on a stage of `stage` points.
-fn photo(app: &App, image: &Image, name: &str, stage: [f32; 2]) -> El {
+/// The photo, where its zoom puts it on a stage of `stage` points: at its own size, however
+/// many of its pixels were decoded.
+fn photo(app: &App, pixels: &Pixels, name: &str, stage: [f32; 2]) -> El {
     let photo = el().key("photo").role("img").label(name);
     let Some(size) = app.photo_size() else {
-        return photo
-            .w_full()
-            .h_full()
-            .pixels_fit(image.pixels(), SurfaceFit::Fit);
+        return photo.w_full().h_full().pixels_fit(pixels, SurfaceFit::Fit);
     };
     let [x, y, w, h] = app.zoom().rect(stage, size);
-    photo.absolute(x, y).size(w, h).pixels(image.pixels())
+    photo.absolute(x, y).size(w, h).pixels(pixels)
 }
 
 fn empty(t: &tok::Theme, dark: bool) -> El {
