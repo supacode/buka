@@ -14,6 +14,10 @@ rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcab
 # Reads `locales/system.json`, where macOS keeps the words it already translates.
 rune-json = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019" }
 
+[dev-dependencies]
+# Lets the tests read what a key asked of the window, as closing it.
+rune = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019", features = ["test-support"] }
+
 [build-dependencies]
 rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019", default-features = false, features = ["codegen"] }
 

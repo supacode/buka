@@ -3,15 +3,22 @@
 
 use std::path::Path;
 
-use rune::{Drag, GesturePhase, MagnifyEvent, Phase, Tx, WheelEvent};
+use rune::{Drag, GesturePhase, MagnifyEvent, Phase, Spring, Tx, WheelEvent, WindowHandle, tok};
 
 use super::App;
 use crate::library::thumbs::Thumb;
+use crate::platform::appkit;
 use crate::ui;
 use crate::zoom::{self, Zoom};
 
 /// How long the slideshow shows each photo, in seconds.
 const SLIDE_FOR: f64 = 4.0;
+
+/// How the window fades out as Escape closes it: Rune's spring for what leaves quickly, 0.2 s
+/// with no bounce.
+const FADE_OUT: Spring = tok::motion::SNAP_EXIT;
+/// How long after Escape the faded window closes, in seconds: as the fade ends.
+const CLOSE_AFTER: f64 = 0.2;
 
 /// What's beside the photo, or in its place, as the View menu's first items choose.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -332,5 +339,62 @@ impl App {
 
     pub fn toggle_full_screen(&mut self, tx: &mut Tx) {
         tx.toggle_full_screen();
+    }
+
+    /// Escape backs out of one thing at a time: the slideshow, the contact sheet, full screen,
+    /// and then the window itself, which fades out and closes, and Picha quits with it.
+    pub(super) fn escape(&mut self, tx: &mut Tx) -> bool {
+        if self.slideshow.is_some() {
+            self.stop_slideshow(tx);
+            return true;
+        }
+        if self.close_sheet(tx) {
+            return true;
+        }
+        if self.full_screen.get() {
+            tx.set_full_screen(false);
+        } else {
+            self.fade_out(tx);
+        }
+        true
+    }
+
+    /// Fades the window out, to close it once it has (`close_when_faded`). Under Reduce Motion
+    /// it's gone at once.
+    fn fade_out(&mut self, tx: &mut Tx) {
+        if self.closing_at.is_some() {
+            return;
+        }
+        tx.motion(FADE_OUT);
+        tx.set_window_opacity(0.0);
+        let at = tx.clock() + CLOSE_AFTER;
+        self.closing_at = Some(at);
+        tx.wake_at(at);
+    }
+
+    /// Closes the window once Escape has faded it out.
+    pub(super) fn close_when_faded(&mut self, clock: f64, tx: &mut Tx) {
+        if self.closing_at.is_some_and(|at| clock >= at) {
+            self.closing_at = None;
+            tx.close_window();
+        }
+    }
+
+    /// Lets the app float the window on top, and floats it if Float on Top was left on.
+    pub fn attach_window(&mut self, window: WindowHandle) {
+        if self.on_top {
+            window.set_always_on_top(true);
+        }
+        self.window = Some(window);
+    }
+
+    /// Floats the window on top of other apps' windows, or stops it, and remembers which for the
+    /// next photo opened.
+    pub fn toggle_on_top(&mut self, _tx: &mut Tx) {
+        self.on_top = !self.on_top;
+        appkit::note_floats_on_top(self.on_top);
+        if let Some(window) = &self.window {
+            window.set_always_on_top(self.on_top);
+        }
     }
 }

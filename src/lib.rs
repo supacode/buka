@@ -83,10 +83,12 @@ pub fn start() {
     platform::appkit::leave_out_emoji_palette();
     let app = build(first);
     let handle = app.handle();
-    app.on_ready(move |_| {
+    app.on_ready(move |window| {
         let menu = handle.clone();
+        let window = window.clone();
         handle.update(move |s, tx| {
             s.attach_menu(menu);
+            s.attach_window(window);
             s.offer_default(tx);
         });
     })

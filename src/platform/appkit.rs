@@ -8,7 +8,8 @@
 //!   shows in its Dock menu and in Apple menu > Recent Items;
 //! - the symbols beside the menu bar's items;
 //! - an Edit menu without Emoji & Symbols;
-//! - which app photos open in, and asking for it to be Picha.
+//! - which app photos open in, and asking for it to be Picha;
+//! - remembering whether the window floats on top.
 //!
 //! Tests reach macOS only to read words. Printing is written down for the test to read, Open
 //! With offers Preview alone, the recent list is left alone, the language is English, and which
@@ -258,6 +259,23 @@ pub fn ask_to_be_default() -> bool {
     os::ask_to_be_default()
 }
 
+/// Whether the window floats on top of other apps' windows, as View > Float on Top last left it.
+/// Picha's preferences remember it, so it holds from one photo opened from Finder to the next.
+pub fn floats_on_top() -> bool {
+    #[cfg(test)]
+    return FLOATS_ON_TOP.get();
+    #[cfg(not(test))]
+    os::floats_on_top()
+}
+
+/// Remembers whether the window floats on top.
+pub fn note_floats_on_top(on: bool) {
+    #[cfg(test)]
+    FLOATS_ON_TOP.set(on);
+    #[cfg(not(test))]
+    os::note_floats_on_top(on);
+}
+
 /// Says which icon goes beside each menu item, by its title. Rune doesn't put icons on menu
 /// items, and makes the items afresh each time the app sets the menu bar, so they're put on as
 /// a menu opens, once `watch_menus` has been called.
@@ -297,6 +315,9 @@ thread_local! {
     /// Which app photos open in for each test, and what's asked about it.
     pub static DEFAULT_VIEWER: std::cell::RefCell<DefaultViewer> =
         std::cell::RefCell::new(DefaultViewer::default());
+
+    /// Whether each test's window floats on top.
+    pub static FLOATS_ON_TOP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Which app photos open in for a test, and what's asked about it.
@@ -648,6 +669,24 @@ mod os {
         // SAFETY: the defaults are live, and `-setBool:forKey:` copies the key.
         unsafe {
             let (): () = msg_send![defaults(), setBool: objc_bool(true), forKey: key.as_objc_ptr()];
+        }
+    }
+
+    /// Where Picha's preferences remember whether the window floats on top.
+    const FLOATS: &str = "FloatsOnTop";
+
+    pub fn floats_on_top() -> bool {
+        let key = NSString::from_str(FLOATS);
+        // SAFETY: the defaults are live, and `-boolForKey:` reads NO for a key that isn't set.
+        let on: BOOL = unsafe { msg_send![defaults(), boolForKey: key.as_objc_ptr()] };
+        from_objc_bool(on)
+    }
+
+    pub fn note_floats_on_top(on: bool) {
+        let key = NSString::from_str(FLOATS);
+        // SAFETY: the defaults are live, and `-setBool:forKey:` copies the key.
+        unsafe {
+            let (): () = msg_send![defaults(), setBool: objc_bool(on), forKey: key.as_objc_ptr()];
         }
     }
 

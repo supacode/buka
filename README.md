@@ -43,9 +43,12 @@ to macOS, or to the macOS app that does the job (`src/menu.rs`).
 | Share… | the share sheet: AirDrop, Mail, Messages and the rest |
 | Print… ⌘P | Preview's Print dialog, as Finder's File > Print does |
 
-Close Window (⌘W) is in the standard Window menu. The standard Edit menu leaves out Emoji &
-Symbols (⌃⌘Space), which AppKit and Rune put in every app's: Picha has nothing to type into
-(`src/platform/appkit.rs`).
+Close Window (⌘W) is in the standard Window menu. Escape closes it too, fading it out, once
+there's no slideshow, contact sheet or full screen to back out of first. Closing the window quits
+Picha, so its Dock icon is only there while a photo is open (`src/app/view.rs`).
+
+The standard Edit menu leaves out Emoji & Symbols (⌃⌘Space), which AppKit and Rune put in every
+app's: Picha has nothing to type into (`src/platform/appkit.rs`).
 
 ## The View menu
 
@@ -61,7 +64,8 @@ Preview's View menu, as much of it as applies to a photo (`src/menu.rs`, `src/zo
 | Zoom In ⌘+, Zoom Out ⌘− | about the middle, two steps doubling or halving the photo; the dock has both too |
 | Hide Toolbar ⌥⌘T | hides the dock (Picha's toolbar), and Show Toolbar brings it back |
 | Slideshow ⇧⌘F | full screen, each photo for four seconds, round again after the last, until Escape |
-| Enter Full Screen ⌃⌘F | full screen, and Exit Full Screen back |
+| Enter Full Screen ⌃⌘F | full screen, and Exit Full Screen back, as Escape does |
+| Float on Top | keeps the window above other apps' windows, and remembers it for the next photo opened |
 
 The thumbnails are made by ImageIO, which uses the small copy a camera stores in the file where
 there is one, a few at a time on threads of their own and those nearest the photo on screen first.

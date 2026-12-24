@@ -5,7 +5,7 @@
 //! the app of macOS's that does the job (Finder, the apps that open photos, Image Capture,
 //! Screenshot, the share sheet, Preview's printing, `sips`). The View menu is Preview's for a
 //! photo: the sidebar of thumbnails or the contact sheet, zoom, the dock (Picha's toolbar),
-//! the slideshow and full screen.
+//! the slideshow and full screen; and Float on Top.
 
 use std::path::PathBuf;
 
@@ -37,6 +37,8 @@ pub struct Shape {
     pub dock: bool,
     pub slideshow: bool,
     pub full_screen: bool,
+    /// Whether the window floats on top of other apps' windows.
+    pub on_top: bool,
 }
 
 /// The menu bar's custom items, and the icon beside each, by its title.
@@ -200,6 +202,16 @@ fn view(menu: &mut Menu, shape: &Shape) {
         Item::new(full_screen, "full-screen", App::toggle_full_screen)
             .keys("ctrl+cmd+f")
             .symbol(symbol),
+    );
+    menu.separator();
+    menu.add(
+        Item::new(
+            key!("menu.float_on_top"),
+            "float-on-top",
+            App::toggle_on_top,
+        )
+        .checked(shape.on_top)
+        .symbol("pin"),
     );
 }
 

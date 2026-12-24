@@ -18,7 +18,7 @@ mod view_menu;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use rune::{Env, GesturePhase, Key, KeyEvent, MagnifyEvent, MenuItem, Mods, Runtime};
+use rune::{Env, GesturePhase, Key, KeyEvent, MagnifyEvent, MenuItem, Mods, Runtime, Shell};
 
 use crate::app::{App, Decode};
 use crate::zoom::Zoom;
@@ -74,6 +74,33 @@ impl Window {
             mods: Mods::default(),
         });
         self.settle();
+    }
+
+    /// Presses Escape, which Picha always takes, and says what it asked of the window: to
+    /// close, or nothing.
+    fn escape(&mut self) -> Option<Shell> {
+        let ev = KeyEvent {
+            key: Key::Escape,
+            mods: Mods::default(),
+        };
+        let (mut took, mut asked) = (false, None);
+        self.rt.update(|s, tx| {
+            took = s.key(&ev, tx);
+            asked = tx.requested().shell();
+        });
+        assert!(took, "Picha takes Escape");
+        self.settle();
+        asked
+    }
+
+    /// Whether the window asks to close by `seconds` from now, as Picha would find then.
+    fn closes_by(&mut self, seconds: f64) -> bool {
+        let mut asked = None;
+        self.rt.update(|s, tx| {
+            s.poll(tx.clock() + seconds, tx);
+            asked = tx.requested().shell();
+        });
+        asked == Some(Shell::Close)
     }
 
     fn click(&mut self, key: &str) {

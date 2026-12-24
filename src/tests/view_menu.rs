@@ -1,11 +1,13 @@
 //! The View menu and what it shares with the dock and the trackpad: zoom, the sidebar, the
-//! contact sheet, the toolbar, the slideshow and full screen.
+//! contact sheet, the toolbar, the slideshow, full screen and Float on Top; and Escape, which
+//! backs out of them and then closes the window.
 
 use rune::{Key, KeyEvent, Mods, WheelEvent};
 
 use super::{STAGE, Scratch, Window, close};
-use crate::app::Sidebar;
+use crate::app::{App, Sidebar};
 use crate::library::thumbs::Thumb;
+use crate::platform::appkit;
 use crate::zoom::{self, Zoom};
 
 #[test]
@@ -259,4 +261,62 @@ fn leaving_full_screen_ends_the_slideshow() {
     w.settle();
     assert!(!w.rt.state.in_slideshow());
     assert!(w.shows("photo"));
+}
+
+#[test]
+fn escape_backs_out_of_one_thing_at_a_time_and_then_closes_the_window() {
+    let dir = Scratch::new("escape");
+    dir.photo("a.png", 8, 8);
+    let mut w = Window::open(Some(dir.photo("b.png", 8, 8)));
+
+    w.choose("slideshow");
+    assert_eq!(w.escape(), None);
+    assert!(!w.rt.state.in_slideshow(), "the slideshow ends first");
+
+    w.choose("contact-sheet");
+    assert_eq!(w.escape(), None);
+    assert!(!w.shows("sheet"), "then the contact sheet goes");
+
+    w.rt.set_full_screen(true);
+    w.settle();
+    assert_eq!(w.escape(), None, "then full screen ends");
+    w.rt.set_full_screen(false);
+    w.settle();
+
+    assert_eq!(w.escape(), None, "and then the window fades out");
+    assert!(!w.closes_by(0.1), "while it fades, it stays");
+    assert_eq!(w.escape(), None, "Escape again changes nothing");
+    assert!(
+        w.closes_by(0.25),
+        "faded, it closes, and Picha quits with it"
+    );
+}
+
+#[test]
+fn escape_closes_a_window_with_no_photo_too() {
+    let mut w = Window::open(None);
+    assert_eq!(w.escape(), None);
+    assert!(w.closes_by(0.25));
+}
+
+#[test]
+fn float_on_top_floats_the_window_and_holds_for_the_next_photo() {
+    let dir = Scratch::new("on-top");
+    let mut w = Window::open(Some(dir.photo("a.png", 8, 8)));
+    assert!(!w.checked("float-on-top"), "off at first");
+
+    w.choose("float-on-top");
+    assert!(w.checked("float-on-top"));
+    assert!(
+        appkit::FLOATS_ON_TOP.get(),
+        "Picha's preferences remember it"
+    );
+    assert!(
+        App::new(None).menu_shape().on_top,
+        "the next window floats too"
+    );
+
+    w.choose("float-on-top");
+    assert!(!w.checked("float-on-top"));
+    assert!(!appkit::FLOATS_ON_TOP.get());
 }

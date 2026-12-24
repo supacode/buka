@@ -11,7 +11,7 @@ mod work;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
-use rune::{AppHandle, ImageCache, Key, KeyEvent, Tx, Waker};
+use rune::{AppHandle, ImageCache, Key, KeyEvent, Tx, Waker, WindowHandle};
 
 pub use browse::Decode;
 pub use view::Sidebar;
@@ -70,6 +70,12 @@ pub struct App {
     slideshow: Option<Slideshow>,
     /// Whether the window is full screen, as the view last saw.
     full_screen: Cell<bool>,
+    /// Whether the window floats on top of other apps' windows: View > Float on Top.
+    on_top: bool,
+    /// The window, to float it on top; none in tests.
+    window: Option<WindowHandle>,
+    /// When the window closes, on the frame clock, once Escape has faded it out.
+    closing_at: Option<f64>,
     /// Whether the photo on screen had decoded when the window was last brought up to date:
     /// then it can be zoomed, and the dock has its zoom buttons.
     ready: bool,
@@ -141,6 +147,9 @@ impl App {
             dock: true,
             slideshow: None,
             full_screen: Cell::new(false),
+            on_top: appkit::floats_on_top(),
+            window: None,
+            closing_at: None,
             ready: false,
             viewer: appkit::viewer(),
             making_default: false,
@@ -170,9 +179,9 @@ impl App {
         self.sync_menu();
     }
 
-    /// The arrow keys step through the folder; Escape ends the slideshow or leaves the contact
-    /// sheet, as Return does too. Command-= zooms in, as Command-+ does on keyboards where +
-    /// takes Shift.
+    /// The arrow keys step through the folder; Escape backs out of one thing at a time, and
+    /// Return leaves the contact sheet as well. Command-= zooms in, as Command-+ does on
+    /// keyboards where + takes Shift.
     pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         let mods = ev.mods;
         if mods.cmd && !mods.alt && !mods.ctrl && (ev.is_command('=') || ev.is_command('+')) {
@@ -183,11 +192,8 @@ impl App {
             return false;
         }
         let by = match ev.key {
-            Key::Escape if self.slideshow.is_some() => {
-                self.stop_slideshow(tx);
-                return true;
-            }
-            Key::Escape | Key::Enter => return self.close_sheet(tx),
+            Key::Escape => return self.escape(tx),
+            Key::Enter => return self.close_sheet(tx),
             Key::Left | Key::Up => -1,
             Key::Right | Key::Down => 1,
             _ => return false,
@@ -236,6 +242,7 @@ impl App {
             changed = true;
         }
         changed |= self.run_slideshow(clock, tx);
+        self.close_when_faded(clock, tx);
         self.sync_menu();
         changed
     }
@@ -265,6 +272,7 @@ impl App {
             dock: self.dock,
             slideshow: self.slideshow.is_some(),
             full_screen: self.full_screen.get(),
+            on_top: self.on_top,
         }
     }
 

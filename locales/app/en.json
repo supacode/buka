@@ -86,6 +86,7 @@
   "menu.slideshow": "Slideshow",
   "menu.enter_full_screen": "Enter Full Screen",
   "menu.exit_full_screen": "Exit Full Screen",
+  "menu.float_on_top": "Float on Top",
 
   "menu.window": "Window",
   "menu.minimize": "Minimize",
