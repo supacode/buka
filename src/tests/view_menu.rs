@@ -58,6 +58,26 @@ fn the_dock_zooms_as_the_menu_does_and_command_equals_zooms_in() {
 }
 
 #[test]
+fn zoomed_a_round_button_beside_the_dock_fits_the_photo_again() {
+    let dir = Scratch::new("zoom-reset");
+    let mut w = Window::open(Some(dir.photo("wide.png", 2000, 1000)));
+    assert!(!w.shows("zoom-reset"), "fitted, there's nothing to reset");
+    let (dock, _) = w.rt.presented("dock").expect("the dock is drawn");
+    w.click("zoom-in");
+    assert!(w.shows("zoom-reset"), "zoomed, the button shows");
+    let (still, _) = w.rt.presented("dock").expect("the dock is drawn");
+    assert!(
+        dock.iter().zip(&still).all(|(a, b)| (a - b).abs() < 0.5),
+        "the dock stays where it was: {dock:?}, not {still:?}"
+    );
+    w.click("zoom-reset");
+    assert_eq!(w.zoom(), Zoom::Fit);
+    assert!(!w.shows("zoom-reset"), "fitted again, it goes");
+    w.choose("actual-size");
+    assert!(w.shows("zoom-reset"), "Actual Size is zoomed too");
+}
+
+#[test]
 fn with_nothing_to_zoom_the_zoom_items_are_dimmed_and_the_dock_has_none() {
     let mut w = Window::open(None);
     for id in [
@@ -79,6 +99,7 @@ fn with_nothing_to_zoom_the_zoom_items_are_dimmed_and_the_dock_has_none() {
         assert!(w.enabled(id), "{id} isn't");
     }
     assert!(!w.shows("zoom-in"));
+    assert!(!w.shows("zoom-reset"));
     w.choose("contact-sheet");
     assert!(
         w.shows("empty"),

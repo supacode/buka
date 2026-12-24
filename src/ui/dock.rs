@@ -7,6 +7,7 @@ use rune::{Color, El, Icon, TextStyle, Tx, el, icon, row, text};
 use super::{glass, glyphs};
 use crate::app::App;
 use crate::i18n::{self, key, t};
+use crate::zoom::Zoom;
 
 /// The dock's height, and how far it floats above the window's bottom edge.
 const DOCK_H: f32 = 44.0;
@@ -52,12 +53,46 @@ pub(super) fn dock(app: &App, t: &tok::Theme, dark: bool, left: f32) -> Option<E
         }
         bar = bar.child(zoom_button(t, false)).child(zoom_button(t, true));
     }
-    Some(
-        row()
-            .pin(Some(left), None, Some(0.0), Some(DOCK_GAP))
-            .justify_center()
-            .child(bar),
-    )
+    let docked = row()
+        .pin(Some(left), None, Some(0.0), Some(DOCK_GAP))
+        .justify_center()
+        .items_center()
+        .gap(BESIDE);
+    if zoomable && app.zoom() != Zoom::Fit {
+        // An empty circle the size of the reset button on the dock's other side, so the dock
+        // stays where it was, under the pointer, as the button comes and goes.
+        Some(
+            docked
+                .child(el().size(DOCK_H, DOCK_H))
+                .child(bar)
+                .child(reset_button(t, dark)),
+        )
+    } else {
+        Some(docked.child(bar))
+    }
+}
+
+/// How far the reset button floats from the dock.
+const BESIDE: f32 = 10.0;
+
+/// A round glass button of its own beside the dock while the photo is zoomed, which fits it to
+/// the window again, as View > Zoom to Fit and ⌘9 do.
+fn reset_button(t: &tok::Theme, dark: bool) -> El {
+    let action = i18n::text(key!("menu.zoom_to_fit"));
+    let button = round_button("zoom-reset", &glyphs::FIT, t)
+        .label(action)
+        .help(t!("dock.shortcut", action = action, keys = "⌘9"))
+        .focusable(true)
+        .hover(t.hover)
+        .on_press(|s: &mut App, tx: &mut Tx| s.zoom_to_fit(tx));
+    el().size(DOCK_H, DOCK_H)
+        .radius(DOCK_H / 2.0)
+        .center()
+        .backdrop_blur(20.0)
+        .fill(glass(dark))
+        .border(0.5, t.separator)
+        .shadow(6.0, 24.0, Color::BLACK.alpha(0.22))
+        .child(button)
 }
 
 /// The dock's button for the photo `by` places along, dimmed when there isn't one.

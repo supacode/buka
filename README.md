@@ -13,7 +13,8 @@ Picha is a minimal, native photo viewer for macOS, written in Rust with
   photos in its place. The thumbnails, contact sheet and slideshow show the same photos.
 - Zoom with the dock's − and + buttons, ⌘− and ⌘+ (or ⌘=), a pinch, or Control and the scroll
   wheel; scroll or drag a zoomed photo to move it about. A double tap with two fingers shows the
-  photo at its actual size, and another fits it again. Each photo opens fitted.
+  photo at its actual size, and another fits it again. While it's zoomed, a round button beside
+  the dock fits it again too. Each photo opens fitted.
 - See the folder as thumbnails down the side, or as a contact sheet, and play it as a slideshow.
 - JPEG, PNG, GIF, WebP, BMP, and HEIC and HEIF as iPhones take them, decoded off the UI thread and
   turned upright by their EXIF orientation. macOS's ImageIO decodes cameras' photos, JPEG and
