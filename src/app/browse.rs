@@ -423,8 +423,14 @@ fn start(cache: Option<&ImageCache>, work: &Work, path: &Path, inside: [u32; 2])
         return Decode::Decoding;
     }
     match cache {
-        // The size and scale matter only to SVGs, which Picha doesn't open.
-        Some(cache) => Decode::Image(cache.file(path, 0.0, 1.0)),
+        // The size and scale matter only to SVGs, which Picha doesn't open. Its texture is made
+        // ahead too, so stepping to it draws it at once: otherwise the GPU has it only once it's
+        // first drawn, and the stage is empty for a frame or two in between.
+        Some(cache) => {
+            let image = cache.file(path, 0.0, 1.0);
+            image.warm();
+            Decode::Image(image)
+        }
         None => Decode::Failed(Error::NotReady),
     }
 }
