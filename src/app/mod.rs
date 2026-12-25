@@ -87,7 +87,7 @@ pub struct App {
     // Being the app photos open in (`viewer`).
     /// Which app photos open in, as last seen.
     viewer: Viewer,
-    /// Whether macOS is still answering whether they'll open in Picha.
+    /// Whether macOS is still answering whether they'll open in Buka.
     making_default: bool,
 
     notice: Option<Notice>,
@@ -121,7 +121,7 @@ impl MenuBar {
         let (items, icons) = menu::items(&shape);
         match handle.set_menu(items) {
             Ok(()) => appkit::set_menu_icons(icons),
-            Err(why) => eprintln!("Picha: the menu bar couldn’t be set: {why:?}"),
+            Err(why) => eprintln!("Buka: the menu bar couldn’t be set: {why:?}"),
         }
         self.set_for = Some(shape);
     }

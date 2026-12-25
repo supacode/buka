@@ -1,10 +1,10 @@
-//! Being the app photos open in: Picha asks the once, from Applications, and the app menu offers
+//! Being the app photos open in: Buka asks the once, from Applications, and the app menu offers
 //! it from then on.
 
 use super::Window;
 use crate::platform::appkit::{DEFAULT_VIEWER, DefaultViewer, Viewer};
 
-/// Photos open in `viewer` for this test, and asking whether they should open in Picha gets
+/// Photos open in `viewer` for this test, and asking whether they should open in Buka gets
 /// `answer`.
 fn photos_open_in(viewer: Viewer, answer: bool) {
     DEFAULT_VIEWER.with(|d| {
@@ -16,13 +16,13 @@ fn photos_open_in(viewer: Viewer, answer: bool) {
     });
 }
 
-/// How many times Picha has asked.
+/// How many times Buka has asked.
 fn asked() -> usize {
     DEFAULT_VIEWER.with(|d| d.borrow().asked)
 }
 
 impl Window {
-    /// What Picha does once the window is up: ask, maybe, whether photos should open in it.
+    /// What Buka does once the window is up: ask, maybe, whether photos should open in it.
     fn offer(&mut self) {
         self.rt.update(|s, tx| s.offer_default(tx));
         self.settle();
@@ -30,18 +30,18 @@ impl Window {
 }
 
 #[test]
-fn picha_asks_once_whether_photos_should_open_in_it() {
+fn buka_asks_once_whether_photos_should_open_in_it() {
     photos_open_in(Viewer::Another, true);
     let mut w = Window::open(None);
     assert!(w.enabled("make-default"));
 
     w.offer();
     assert_eq!(asked(), 1);
-    assert_eq!(w.rt.state.viewer(), Viewer::Picha);
-    assert_eq!(w.notice().as_deref(), Some("Photos now open in Picha."));
+    assert_eq!(w.rt.state.viewer(), Viewer::Buka);
+    assert_eq!(w.notice().as_deref(), Some("Photos now open in Buka."));
     assert!(!w.enabled("make-default"), "dimmed once they do");
 
-    // Changed back in Finder, then Picha opened again: it doesn't ask again.
+    // Changed back in Finder, then Buka opened again: it doesn't ask again.
     DEFAULT_VIEWER.with(|d| d.borrow_mut().viewer = Viewer::Another);
     let mut again = Window::open(None);
     again.offer();
@@ -62,14 +62,14 @@ fn after_a_no_the_app_menu_offers_it() {
 
     w.choose("make-default");
     assert_eq!(asked(), 1, "the menu item doesn't ask, it does it");
-    assert_eq!(w.rt.state.viewer(), Viewer::Picha);
-    assert_eq!(w.notice().as_deref(), Some("Photos now open in Picha."));
+    assert_eq!(w.rt.state.viewer(), Viewer::Buka);
+    assert_eq!(w.notice().as_deref(), Some("Photos now open in Buka."));
     assert!(!w.enabled("make-default"));
 }
 
 #[test]
-fn picha_already_the_app_photos_open_in_doesnt_ask() {
-    photos_open_in(Viewer::Picha, true);
+fn buka_already_the_app_photos_open_in_doesnt_ask() {
+    photos_open_in(Viewer::Buka, true);
     let mut w = Window::open(None);
     w.offer();
     assert_eq!(asked(), 0);
@@ -77,7 +77,7 @@ fn picha_already_the_app_photos_open_in_doesnt_ask() {
 }
 
 #[test]
-fn outside_applications_picha_doesnt_ask_and_says_to_move_it_there() {
+fn outside_applications_buka_doesnt_ask_and_says_to_move_it_there() {
     photos_open_in(Viewer::Uninstalled, true);
     let mut w = Window::open(None);
     w.offer();
@@ -87,13 +87,13 @@ fn outside_applications_picha_doesnt_ask_and_says_to_move_it_there() {
     assert_eq!(w.rt.state.viewer(), Viewer::Uninstalled);
     assert_eq!(
         w.notice().as_deref(),
-        Some("Move Picha to the Applications folder first, so photos can open in it.")
+        Some("Move Buka to the Applications folder first, so photos can open in it.")
     );
 }
 
 #[test]
 fn a_change_made_in_finder_shows_as_the_window_comes_to_the_front() {
-    photos_open_in(Viewer::Picha, true);
+    photos_open_in(Viewer::Buka, true);
     let mut w = Window::open(None);
     assert!(!w.enabled("make-default"));
 

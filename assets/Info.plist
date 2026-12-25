@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Picha.app's Info.plist. scripts/mac-app.sh fills in the version from Cargo.toml, and
+<!-- Buka.app's Info.plist. scripts/mac-app.sh fills in the version from Cargo.toml, and
      names the icon in the asset catalog (CFBundleIconName) when it has compiled one. -->
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Picha</string>
-  <key>CFBundleIdentifier</key><string>app.picha</string>
-  <key>CFBundleExecutable</key><string>Picha</string>
+  <key>CFBundleName</key><string>Buka</string>
+  <key>CFBundleIdentifier</key><string>app.getbuka</string>
+  <key>CFBundleExecutable</key><string>Buka</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.0.0</string>
   <key>CFBundleVersion</key><string>0.0.0</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <!-- The languages macOS's own menus are translated into. Picha reads its menus' words from
+  <!-- The languages macOS's own menus are translated into. Buka reads its menus' words from
        macOS in the one chosen for it; declaring them has AppKit's parts of the app (Services,
        the Open and Save panels, the share sheet) speak it too. -->
   <key>CFBundleDevelopmentRegion</key><string>en</string>
@@ -31,7 +31,7 @@
     <string>uk</string><string>vi</string><string>zh_CN</string><string>zh_HK</string>
     <string>zh_TW</string>
   </array>
-  <!-- The photos Picha views. macOS then lists it under Open With, hands it the photos picked
+  <!-- The photos Buka views. macOS then lists it under Open With, hands it the photos picked
        there, and keeps its Open Recent list. Alternate: it never takes over as the default unasked;
        src/app/viewer.rs asks. -->
   <key>CFBundleDocumentTypes</key>

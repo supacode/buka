@@ -309,7 +309,7 @@ fn escape_backs_out_of_one_thing_at_a_time_and_then_closes_the_window() {
     assert_eq!(w.escape(), None, "Escape again changes nothing");
     assert!(
         w.closes_by(0.25),
-        "faded, it closes, and Picha quits with it"
+        "faded, it closes, and Buka quits with it"
     );
 }
 
@@ -330,7 +330,7 @@ fn float_on_top_floats_the_window_and_holds_for_the_next_photo() {
     assert!(w.checked("float-on-top"));
     assert!(
         appkit::FLOATS_ON_TOP.get(),
-        "Picha's preferences remember it"
+        "Buka's preferences remember it"
     );
     assert!(
         App::new(None, crate::SIZE).menu_shape().on_top,

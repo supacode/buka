@@ -28,7 +28,7 @@ impl Source {
     }
 }
 
-/// Whether Picha takes `path` when it's dropped: a photo, or a folder to find photos in.
+/// Whether Buka takes `path` when it's dropped: a photo, or a folder to find photos in.
 pub fn opens(path: &Path) -> bool {
     folder::is_photo(path) || path.is_dir()
 }

@@ -1,4 +1,4 @@
-//! Picha: a small, quick photo viewer for macOS.
+//! Buka: a small, quick photo viewer for macOS.
 //!
 //! - `app`: what the window holds and does, the photo on screen among the others in its folder;
 //! - `ui`: how it's drawn;
@@ -30,7 +30,7 @@ use platform::{appkit, imageio};
 use rune::{AppSpec, Chrome};
 
 /// The app's name, which macOS never translates.
-pub const NAME: &str = "Picha";
+pub const NAME: &str = "Buka";
 
 /// How long a headless `--snap --settle` run waits for the photo to decode before capturing.
 const SETTLE: Duration = Duration::from_secs(10);
@@ -92,7 +92,7 @@ pub fn start() {
     let first = rune::extra_args()
         .first()
         .map(|arg| std::path::absolute(arg).unwrap_or_else(|_| PathBuf::from(arg)));
-    // The menu bar reads in the language macOS runs Picha in, Rune's own items too.
+    // The menu bar reads in the language macOS runs Buka in, Rune's own items too.
     i18n::init();
     platform::show_icon();
     appkit::leave_out_emoji_palette();

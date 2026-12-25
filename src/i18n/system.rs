@@ -1,5 +1,5 @@
 //! The words macOS has already. Each is read from the string table of the app or framework of
-//! macOS's that has the same item, mostly Preview, whose File and View menus Picha's follow,
+//! macOS's that has the same item, mostly Preview, whose File and View menus Buka's follow,
 //! so it reads as the rest of the Mac does, in each of the languages macOS is translated into.
 //! Where macOS has no such word, or doesn't speak the language, it's the catalog's.
 //!
@@ -23,7 +23,7 @@ use crate::platform::appkit;
 
 const SYSTEM_JSON: &str = include_str!("../../locales/system.json");
 
-/// A string table of one of macOS's apps or frameworks, and the words Picha takes from it.
+/// A string table of one of macOS's apps or frameworks, and the words Buka takes from it.
 #[derive(Debug)]
 struct Table {
     /// The app or framework's path.
@@ -73,9 +73,8 @@ impl Sources {
     fn get() -> &'static Sources {
         static SOURCES: OnceLock<Sources> = OnceLock::new();
         SOURCES.get_or_init(|| {
-            Sources::parse(SYSTEM_JSON).unwrap_or_else(|why| {
-                panic!("locales/system.json isn’t as Picha reads it: {why}")
-            })
+            Sources::parse(SYSTEM_JSON)
+                .unwrap_or_else(|why| panic!("locales/system.json isn’t as Buka reads it: {why}"))
         })
     }
 
@@ -157,7 +156,7 @@ fn string<'a>(value: &'a Value, name: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("{name} isn’t a string"))
 }
 
-/// macOS's word for the catalog's `key`, in the language Picha runs in, if macOS keeps one.
+/// macOS's word for the catalog's `key`, in the language Buka runs in, if macOS keeps one.
 pub(super) fn word(key: Key) -> Option<&'static str> {
     static WORDS: OnceLock<Vec<Option<String>>> = OnceLock::new();
     let words = WORDS.get_or_init(|| {
@@ -200,7 +199,7 @@ impl AppItem {
         }
     }
 
-    /// The item for the app called `app`, in the language Picha runs in.
+    /// The item for the app called `app`, in the language Buka runs in.
     pub fn text(self, app: &str) -> String {
         self.in_language(app, language())
     }
@@ -210,8 +209,8 @@ impl AppItem {
     /// macOS has these only with an app's name in them, so they're read from one of its apps,
     /// with the name swapped for `app`; where an item doesn't have the name, from the next.
     /// Where the item puts an ending on the name, the app has to be one whose name takes the
-    /// same ending as Picha's, so these come first, in their languages only: Image Capture in
-    /// Turkish, "Görüntü Yakalama’yı Gizle", which ends in "a" as Picha does; and Contacts in
+    /// same ending as Buka's, so these come first, in their languages only: Image Capture in
+    /// Turkish, "Görüntü Yakalama’yı Gizle", which ends in "a" as Buka does; and Contacts in
     /// Croatian and Hungarian, whose items leave the name as it is ("Više o aplikaciji
     /// Kontakti", "Kilépés a Kontaktok appból") where TextEdit's and QuickTime Player's don't.
     /// Elsewhere TextEdit's, and where TextEdit is translated, QuickTime Player's, which never is.
@@ -287,11 +286,8 @@ mod tests {
     #[test]
     fn rune_takes_macos_words_for_its_own_items() {
         assert_eq!(label(Label::Menu("File")).as_deref(), Some("File"));
-        assert_eq!(
-            label(Label::Hide("Picha")).as_deref(),
-            Some("Hide Picha")
-        );
-        assert_eq!(AppItem::Quit.text("Picha"), "Quit Picha");
+        assert_eq!(label(Label::Hide("Buka")).as_deref(), Some("Hide Buka"));
+        assert_eq!(AppItem::Quit.text("Buka"), "Quit Buka");
     }
 
     #[test]
@@ -333,23 +329,23 @@ mod tests {
     }
 
     #[test]
-    fn the_app_menu_names_picha_in_each_language() {
+    fn the_app_menu_names_buka_in_each_language() {
         let cases = [
-            (AppItem::Quit, "de", "Picha beenden"),
-            (AppItem::About, "fr", "À propos de Picha"),
-            (AppItem::About, "tr", "Picha Hakkında"),
-            (AppItem::Hide, "tr", "Picha’yı Gizle"),
-            (AppItem::Quit, "tr", "Picha’dan Çık"),
-            (AppItem::About, "hr", "Više o aplikaciji Picha"),
-            (AppItem::Hide, "hr", "Sakrij Picha"),
-            (AppItem::Quit, "hu", "Kilépés a Picha appból"),
-            (AppItem::Quit, "uk", "Завершити Picha"),
-            (AppItem::About, "ja", "Pichaについて"),
-            (AppItem::Quit, "xx", "Quit Picha"),
+            (AppItem::Quit, "de", "Buka beenden"),
+            (AppItem::About, "fr", "À propos de Buka"),
+            (AppItem::About, "tr", "Buka Hakkında"),
+            (AppItem::Hide, "tr", "Buka’yı Gizle"),
+            (AppItem::Quit, "tr", "Buka’dan Çık"),
+            (AppItem::About, "hr", "Više o aplikaciji Buka"),
+            (AppItem::Hide, "hr", "Sakrij Buka"),
+            (AppItem::Quit, "hu", "Kilépés a Buka appból"),
+            (AppItem::Quit, "uk", "Завершити Buka"),
+            (AppItem::About, "ja", "Bukaについて"),
+            (AppItem::Quit, "xx", "Quit Buka"),
         ];
         for (item, language, expected) in cases {
             assert_eq!(
-                item.in_language("Picha", language),
+                item.in_language("Buka", language),
                 expected,
                 "{item:?} in {language}"
             );

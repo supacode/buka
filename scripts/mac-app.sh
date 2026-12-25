@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Picha.app, which runs from wherever it sits: double-click it, or `open` it.
+# Builds dist/Buka.app, which runs from wherever it sits: double-click it, or `open` it.
 #
 #   scripts/mac-app.sh               for this Mac's chip
 #   scripts/mac-app.sh --universal   for Apple silicon and Intel Macs both, in one program
@@ -28,20 +28,20 @@ if $universal; then
   rustup target add "${targets[@]}"
   for target in "${targets[@]}"; do
     cargo build --release --locked --target "$target"
-    programs+=("target/$target/release/picha")
+    programs+=("target/$target/release/buka")
   done
 else
   cargo build --release --locked
-  programs+=(target/release/picha)
+  programs+=(target/release/buka)
 fi
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
-app=dist/Picha.app
+app=dist/Buka.app
 resources="$app/Contents/Resources"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$resources"
-lipo -create "${programs[@]}" -output "$app/Contents/MacOS/Picha"
-strip "$app/Contents/MacOS/Picha"
+lipo -create "${programs[@]}" -output "$app/Contents/MacOS/Buka"
+strip "$app/Contents/MacOS/Buka"
 
 plist="$app/Contents/Info.plist"
 cp assets/Info.plist "$plist"
@@ -62,10 +62,10 @@ iconutil -c icns "$set" -o "$resources/icon.icns"
 # in a catalog it doesn't have.
 if xcrun --find actool >/dev/null 2>&1; then
   icon=$(mktemp -d)
-  xcrun actool assets/Picha.icon --compile "$icon" --app-icon Picha --platform macosx \
+  xcrun actool assets/Buka.icon --compile "$icon" --app-icon Buka --platform macosx \
     --minimum-deployment-target 13.0 --output-partial-info-plist "$icon/info.plist" >&2
   cp "$icon/Assets.car" "$resources/Assets.car"
-  plutil -insert CFBundleIconName -string Picha "$plist"
+  plutil -insert CFBundleIconName -string Buka "$plist"
 else
   echo "No actool (it comes with Xcode), so the icon has no dark variant." >&2
 fi

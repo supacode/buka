@@ -7,11 +7,11 @@ use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
 
-/// The photos Picha opens, by extension. macOS's ImageIO decodes cameras' (see `imageio`), and
+/// The photos Buka opens, by extension. macOS's ImageIO decodes cameras' (see `imageio`), and
 /// Rune the rest, both off the UI thread.
 pub const KINDS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif"];
 
-/// Whether Picha shows `path` among a folder's photos.
+/// Whether Buka shows `path` among a folder's photos.
 pub fn is_photo(path: &Path) -> bool {
     !name(path).starts_with('.') && has_extension(path, KINDS)
 }

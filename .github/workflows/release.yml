@@ -1,4 +1,4 @@
-# Builds Picha.app for Apple silicon and Intel Macs, signs it with a Developer ID, has Apple
+# Builds Buka.app for Apple silicon and Intel Macs, signs it with a Developer ID, has Apple
 # notarize it, and attaches it to the GitHub release for its tag, drafting one if there's none.
 # README.md's "Releasing" says how to run it, and which secrets it needs; without them the app is
 # signed ad hoc and isn't notarized.
@@ -33,7 +33,7 @@ defaults:
 jobs:
   mac:
     # Apple silicon unless a manual run asks for Intel. Both have Xcode 26, whose actool compiles
-    # the light and dark icon in assets/Picha.icon; the other half of the program is
+    # the light and dark icon in assets/Buka.icon; the other half of the program is
     # cross-compiled.
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
@@ -55,7 +55,7 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "zip=Picha-$version-mac.zip" >> "$GITHUB_OUTPUT"
+          echo "zip=Buka-$version-mac.zip" >> "$GITHUB_OUTPUT"
 
       # Secrets can't be tested in a step's `if`, so this says which are set.
       - name: Check for signing secrets
@@ -104,19 +104,19 @@ jobs:
           fi
           echo "identity=$identity" >> "$GITHUB_OUTPUT"
 
-      - name: Build Picha.app
+      - name: Build Buka.app
         env:
           SIGN_IDENTITY: ${{ steps.certificate.outputs.identity }}
         run: scripts/mac-app.sh --universal
 
       - name: Check the app
         run: |
-          lipo -archs dist/Picha.app/Contents/MacOS/Picha
-          lipo dist/Picha.app/Contents/MacOS/Picha -verify_arch arm64 x86_64
-          codesign --verify --strict --deep --verbose=2 dist/Picha.app
+          lipo -archs dist/Buka.app/Contents/MacOS/Buka
+          lipo dist/Buka.app/Contents/MacOS/Buka -verify_arch arm64 x86_64
+          codesign --verify --strict --deep --verbose=2 dist/Buka.app
 
       - name: Zip it
-        run: ditto -c -k --keepParent dist/Picha.app "dist/${{ steps.version.outputs.zip }}"
+        run: ditto -c -k --keepParent dist/Buka.app "dist/${{ steps.version.outputs.zip }}"
 
       # Apple checks the zip; the ticket it issues is then stapled to the app, so Gatekeeper
       # accepts it offline too, and the app zipped again with the ticket in it.
@@ -141,10 +141,10 @@ jobs:
             exit 1
           fi
           rm "$key"
-          xcrun stapler staple dist/Picha.app
-          spctl --assess --type execute --verbose=2 dist/Picha.app
+          xcrun stapler staple dist/Buka.app
+          spctl --assess --type execute --verbose=2 dist/Buka.app
           rm "$ZIP"
-          ditto -c -k --keepParent dist/Picha.app "$ZIP"
+          ditto -c -k --keepParent dist/Buka.app "$ZIP"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -165,5 +165,5 @@ jobs:
             gh release upload "$TAG" "$ZIP" --clobber
           else
             gh release create "$TAG" "$ZIP" --verify-tag --draft \
-              --title "Picha ${{ steps.version.outputs.version }}" --generate-notes
+              --title "Buka ${{ steps.version.outputs.version }}" --generate-notes
           fi

@@ -76,7 +76,7 @@ impl Window {
         self.settle();
     }
 
-    /// Presses Escape, which Picha always takes, and says what it asked of the window: to
+    /// Presses Escape, which Buka always takes, and says what it asked of the window: to
     /// close, or nothing.
     fn escape(&mut self) -> Option<Shell> {
         let ev = KeyEvent {
@@ -88,12 +88,12 @@ impl Window {
             took = s.key(&ev, tx);
             asked = tx.requested().shell();
         });
-        assert!(took, "Picha takes Escape");
+        assert!(took, "Buka takes Escape");
         self.settle();
         asked
     }
 
-    /// Whether the window asks to close by `seconds` from now, as Picha would find then.
+    /// Whether the window asks to close by `seconds` from now, as Buka would find then.
     fn closes_by(&mut self, seconds: f64) -> bool {
         let mut asked = None;
         self.rt.update(|s, tx| {
@@ -221,7 +221,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("picha-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("buka-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }

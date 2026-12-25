@@ -85,7 +85,7 @@ fn a_folder_with_no_photos_says_so_and_leaves_the_photo_open() {
     assert_eq!(w.place(), Some((1, 1)), "among its own still");
     let notice = w.notice().expect("a notice");
     assert!(
-        notice.starts_with("There are no photos in “picha-drop-empty"),
+        notice.starts_with("There are no photos in “buka-drop-empty"),
         "{notice}"
     );
 }

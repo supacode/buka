@@ -1,4 +1,4 @@
-//! Every word Picha shows, in the language macOS runs it in.
+//! Every word Buka shows, in the language macOS runs it in.
 //!
 //! The words are kept out of the code, in `locales/`:
 //!
@@ -18,7 +18,7 @@ macro_rules! key {
     };
 }
 
-/// The message `name` in the language Picha runs in, as a `&'static str`; or, given
+/// The message `name` in the language Buka runs in, as a `&'static str`; or, given
 /// arguments, as a `String` with its `{{placeholders}}` filled:
 /// `t!("notice.exported", name = file)`.
 macro_rules! t {
@@ -47,7 +47,7 @@ pub use system::label;
 use crate::platform::appkit;
 
 /// The catalogs `build.rs` compiles from `locales/`: `KEYS`, each message's key, and `CATALOG`.
-#[allow(dead_code, reason = "Picha has no plural messages yet")]
+#[allow(dead_code, reason = "Buka has no plural messages yet")]
 mod catalog {
     include!(concat!(env!("OUT_DIR"), "/i18n.rs"));
 }
@@ -60,7 +60,7 @@ pub const fn catalog_key(name: &str) -> Key {
     Key::named(catalog::KEYS, name)
 }
 
-/// The message `key` names, in the language Picha runs in: macOS's own word where it has
+/// The message `key` names, in the language Buka runs in: macOS's own word where it has
 /// one, else the catalog's.
 pub fn text(key: Key) -> &'static str {
     system::word(key).unwrap_or_else(|| I18N.text(key))
@@ -76,7 +76,7 @@ pub fn bare(key: Key) -> String {
     text(key).trim_end_matches('…').trim_end().to_string()
 }
 
-/// The language Picha runs in, as an Apple localization (`de`, `en_GB`): the first of the
+/// The language Buka runs in, as an Apple localization (`de`, `en_GB`): the first of the
 /// user's languages that macOS's menus are translated into, which macOS chooses, as it does for
 /// its own apps.
 pub fn language() -> &'static str {
@@ -89,7 +89,7 @@ pub fn locale() -> String {
     language().replace('_', "-")
 }
 
-/// Has the catalogs, and Rune's own items on the menu bar, speak the language Picha runs in.
+/// Has the catalogs, and Rune's own items on the menu bar, speak the language Buka runs in.
 pub fn init() {
     let locale = locale();
     I18N.set_locale(I18N.negotiate([locale.as_str()]));

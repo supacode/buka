@@ -1,5 +1,5 @@
 //! Work done off the UI thread: listing folders, decoding photos, exporting, making thumbnails
-//! and waiting for macOS to make Picha the app photos open in.
+//! and waiting for macOS to make Buka the app photos open in.
 //! Each job hands what it finishes back to the window, which takes it in as it polls.
 
 use std::io;

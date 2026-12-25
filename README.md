@@ -1,6 +1,6 @@
-# Picha
+# Buka
 
-Picha is a minimal, native photo viewer for macOS, written in Rust with
+Buka is a minimal, native photo viewer for macOS, written in Rust with
 [Rune](https://github.com/anomalyco/rune).
 
 - Open a photo with File > Open… (⌘O) or Open Recent, by dropping it on the window or its Dock
@@ -28,15 +28,15 @@ Picha is a minimal, native photo viewer for macOS, written in Rust with
   the rest, whole.
 - Each photo is simply there in place of the one before, however it's reached: nothing slides,
   fades or morphs, in the slideshow either.
-- Picha can be the app photos open in from Finder and other apps. It asks the once, the first
-  time it runs from Applications while they open in another app; Make Picha the Default Photo
-  Viewer, in the Picha menu under About, does it any time after (`src/app/viewer.rs`). Run from
+- Buka can be the app photos open in from Finder and other apps. It asks the once, the first
+  time it runs from Applications while they open in another app; Make Buka the Default Photo
+  Viewer, in the Buka menu under About, does it any time after (`src/app/viewer.rs`). Run from
   anywhere else, as from Downloads, it doesn't ask, and the item says to move it to Applications
   first: macOS can only open photos in an app it can find again.
 
 ## The File menu
 
-It's laid out like Preview's, but Picha only views photos: the rest of the menu hands the photo
+It's laid out like Preview's, but Buka only views photos: the rest of the menu hands the photo
 to macOS, or to the macOS app that does the job (`src/menu.rs`).
 
 | Item | Handed to |
@@ -44,7 +44,7 @@ to macOS, or to the macOS app that does the job (`src/menu.rs`).
 | Open Recent | macOS's recent documents, which also fill the Dock menu and Apple menu > Recent Items |
 | Open With | the apps that open the photo, as Finder lists them: Preview for editing, saving, duplicating and reverting |
 | Show in Finder | Finder, for renaming, moving and tagging |
-| Move to Trash ⌘⌫ | the Trash; Picha then shows the next photo |
+| Move to Trash ⌘⌫ | the Trash; Buka then shows the next photo |
 | Import from Camera…, Import from Scanner… | Image Capture |
 | Take Screenshot | Screenshot (the ⇧⌘5 tool) |
 | Export…, Export as PDF… | a Save panel, then `sips`, as JPEG, HEIC, PNG, TIFF or PDF |
@@ -53,10 +53,10 @@ to macOS, or to the macOS app that does the job (`src/menu.rs`).
 
 Close Window (⌘W) is in the standard Window menu. Escape closes it too, fading it out, once
 there's no slideshow, contact sheet or full screen to back out of first. Closing the window quits
-Picha, so its Dock icon is only there while a photo is open (`src/app/view.rs`).
+Buka, so its Dock icon is only there while a photo is open (`src/app/view.rs`).
 
 The standard Edit menu leaves out Emoji & Symbols (⌃⌘Space), which AppKit and Rune put in every
-app's: Picha has nothing to type into (`src/platform/appkit.rs`).
+app's: Buka has nothing to type into (`src/platform/appkit.rs`).
 
 ## The View menu
 
@@ -70,7 +70,7 @@ Preview's View menu, as much of it as applies to a photo (`src/menu.rs`, `src/zo
 | Actual Size ⌘0 | a point to a pixel |
 | Zoom to Fit ⌘9 | the whole photo, as large as fits, as each photo opens |
 | Zoom In ⌘+, Zoom Out ⌘− | about the middle, two steps doubling or halving the photo; the dock has both too |
-| Hide Toolbar ⌥⌘T | hides the dock (Picha's toolbar), and Show Toolbar brings it back |
+| Hide Toolbar ⌥⌘T | hides the dock (Buka's toolbar), and Show Toolbar brings it back |
 | Slideshow ⇧⌘F | full screen, each photo for four seconds, round again after the last, until Escape |
 | Enter Full Screen ⌃⌘F | full screen, and Exit Full Screen back, as Escape does |
 | Float on Top | keeps the window above other apps' windows, and remembers it for the next photo opened |
@@ -78,34 +78,34 @@ Preview's View menu, as much of it as applies to a photo (`src/menu.rs`, `src/zo
 The thumbnails are made by ImageIO, which uses the small copy a camera stores in the file where
 there is one, a few at a time on threads of their own and those nearest the photo on screen first.
 
-Preview's other View items are left out: tabs (Picha has one window); Table of Contents,
+Preview's other View items are left out: tabs (Buka has one window); Table of Contents,
 Highlights and Notes, Bookmarks, and the page layouts, which are for PDFs; Soft Proof with Profile
 and Show Image Background, for print and transparent images; and Zoom to Selection, Show Markup
-Toolbar and Customize Toolbar, which need a selection, markup and a toolbar Picha doesn't have.
+Toolbar and Customize Toolbar, which need a selection, markup and a toolbar Buka doesn't have.
 
 ## Symbols and words
 
 Each item has a symbol beside it, as macOS 26's own menus do, but for Hide Toolbar, which has
 none in Preview either. AppKit gives the standard items theirs; Rune has no way to give an item
-one, so Picha puts its own on as a menu opens. Open Recent and Open With show each file's and
+one, so Buka puts its own on as a menu opens. Open Recent and Open With show each file's and
 app's icon.
 
 ### In the Mac's language
 
-The whole menu bar reads in the language macOS runs Picha in (System Settings > General >
-Language & Region, where Picha can also be given a language of its own). Its words aren't
-Picha's: each is macOS's, read from the app or framework that has the same item, mostly
+The whole menu bar reads in the language macOS runs Buka in (System Settings > General >
+Language & Region, where Buka can also be given a language of its own). Its words aren't
+Buka's: each is macOS's, read from the app or framework that has the same item, mostly
 Preview, so they match the rest of the Mac in each of the 40 or so languages it's translated
 into. `locales/system.json` lists where each word is found, and `src/i18n/system.rs` reads them.
-About, Hide and Quit Picha come from macOS's own apps, with the name swapped: mostly TextEdit
+About, Hide and Quit Buka come from macOS's own apps, with the name swapped: mostly TextEdit
 and QuickTime Player, whose names it doesn't translate. Where a language puts an ending on the
-name, the app is one whose name takes the same ending as Picha's, or whose item leaves the name
-as it is: Image Capture in Turkish ("Picha’yı Gizle"), Contacts in Croatian and Hungarian. Where
-macOS has no word, or doesn't speak the language, the word comes from Picha's own catalog.
+name, the app is one whose name takes the same ending as Buka's, or whose item leaves the name
+as it is: Image Capture in Turkish ("Buka’yı Gizle"), Contacts in Croatian and Hungarian. Where
+macOS has no word, or doesn't speak the language, the word comes from Buka's own catalog.
 
-### Picha's own words
+### Buka's own words
 
-Everything else Picha says — the empty window, the dock's labels, notices and errors — is in
+Everything else Buka says — the empty window, the dock's labels, notices and errors — is in
 `locales/app/en.json`, one key to each message, with `{{name}}`-style placeholders. Code names a
 message by its key, `t!("dock.next")` or `t!("dock.position", at = 3, count = 12)`; `build.rs`
 compiles the catalogs into the program, so a key the catalog doesn't have fails the build.
@@ -149,18 +149,18 @@ cargo run -- photo.jpg --snap out.png --settle
 ## Building the app
 
 ```bash
-scripts/mac-app.sh               # builds dist/Picha.app, for this Mac's chip
+scripts/mac-app.sh               # builds dist/Buka.app, for this Mac's chip
 scripts/mac-app.sh --universal   # for Apple silicon and Intel Macs both
-open dist/Picha.app
+open dist/Buka.app
 ```
 
 The app runs from wherever it sits; there's nothing to install. It tells macOS it views photos,
 so it's in Finder's Open With menu, but it never takes over as the default app for them unasked.
 Built here, it's signed for this Mac only and isn't notarized, so it's not for sharing: a release is.
 
-The icon is drawn in `assets/Picha.icon` (light and dark SVGs), with `assets/icon.png` as the
+The icon is drawn in `assets/Buka.icon` (light and dark SVGs), with `assets/icon.png` as the
 version older macOS shows. The dark Dock icon on macOS 26 needs Xcode's `actool` to compile; without
-it the app gets the light icon everywhere. Run outside the bundle, as `cargo run` does, Picha
+it the app gets the light icon everywhere. Run outside the bundle, as `cargo run` does, Buka
 puts `assets/icon.png` in the Dock itself. The script re-registers the bundle with LaunchServices,
 so Finder and the Dock don't keep showing an earlier build's icon.
 
@@ -180,7 +180,7 @@ git push origin v0.2.0
 
 On a Mac in GitHub Actions, with Xcode for the dark icon, it builds the app for Apple silicon and
 Intel Macs, signs it with a Developer ID, has Apple notarize it, and attaches
-`Picha-0.2.0-mac.zip` to the tag's release, beside the source code GitHub attaches to every
+`Buka-0.2.0-mac.zip` to the tag's release, beside the source code GitHub attaches to every
 release. It takes a few minutes after the release is published. A pushed tag with no release gets
 a draft one; look it over, then publish it. A tag that doesn't match `Cargo.toml`'s version fails.
 

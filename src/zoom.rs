@@ -1,4 +1,4 @@
-//! How big the photo is drawn, and where: fitted to the window, as Picha opens every photo,
+//! How big the photo is drawn, and where: fitted to the window, as Buka opens every photo,
 //! or at a scale of its own and moved about, as View's zoom items, the dock's zoom buttons, a
 //! pinch and a scroll leave it.
 //!

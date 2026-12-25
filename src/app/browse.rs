@@ -423,7 +423,7 @@ fn start(cache: Option<&ImageCache>, work: &Work, path: &Path, inside: [u32; 2])
         return Decode::Decoding;
     }
     match cache {
-        // The size and scale matter only to SVGs, which Picha doesn't open. Its texture is made
+        // The size and scale matter only to SVGs, which Buka doesn't open. Its texture is made
         // ahead too, so stepping to it draws it at once: otherwise the GPU has it only once it's
         // first drawn, and the stage is empty for a frame or two in between.
         Some(cache) => {

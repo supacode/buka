@@ -1,4 +1,4 @@
-//! What can go wrong, as Picha says it: each in the language it runs in, from the catalogs.
+//! What can go wrong, as Buka says it: each in the language it runs in, from the catalogs.
 
 use std::fmt;
 use std::io;
@@ -22,13 +22,13 @@ pub enum Error {
     /// ImageIO couldn't rewrite the photo.
     Unconverted,
     OutOfMemory,
-    /// Export was asked for a format Picha doesn't write.
+    /// Export was asked for a format Buka doesn't write.
     ExportFormat,
     /// `sips` didn't write the copy: its last words, where it had any.
     Export(Option<String>),
     /// A path macOS can't take, as it isn't UTF-8.
     UnfollowablePath,
-    /// macOS didn't make Picha the app photos open in: why, where it said.
+    /// macOS didn't make Buka the app photos open in: why, where it said.
     NotDefault(Option<String>),
 }
 
@@ -66,7 +66,7 @@ mod tests {
     #[test]
     fn each_error_is_said_in_the_catalogs_words() {
         let said = [
-            (Error::NotReady, "Picha isn’t ready yet."),
+            (Error::NotReady, "Buka isn’t ready yet."),
             (Error::NotAPhoto, "This isn’t a photo macOS can read."),
             (Error::NoImage, "This file holds no image."),
             (
@@ -81,7 +81,7 @@ mod tests {
             (Error::OutOfMemory, "Out of memory."),
             (
                 Error::ExportFormat,
-                "Picha exports JPEG, HEIC, PNG, TIFF and PDF.",
+                "Buka exports JPEG, HEIC, PNG, TIFF and PDF.",
             ),
             (Error::Export(None), "macOS couldn’t write it."),
             (

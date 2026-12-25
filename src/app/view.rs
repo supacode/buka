@@ -355,7 +355,7 @@ impl App {
     }
 
     /// Escape backs out of one thing at a time: the slideshow, the contact sheet, full screen,
-    /// and then the window itself, which fades out and closes, and Picha quits with it.
+    /// and then the window itself, which fades out and closes, and Buka quits with it.
     pub(super) fn escape(&mut self, tx: &mut Tx) -> bool {
         if self.slideshow.is_some() {
             self.stop_slideshow(tx);

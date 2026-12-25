@@ -1,6 +1,6 @@
-//! Being the app photos open in. Picha asks the once, the first time it runs from Applications
+//! Being the app photos open in. Buka asks the once, the first time it runs from Applications
 //! while photos open in another app, and the app menu offers it from then on. macOS keeps the
-//! choice, and Picha never makes it unasked.
+//! choice, and Buka never makes it unasked.
 
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use crate::platform::appkit::{self, PHOTO_TYPES, Viewer};
 const ANSWER_WITHIN: Duration = Duration::from_secs(300);
 
 impl App {
-    /// Asks whether photos should open in Picha, if they open in another app and it's never
+    /// Asks whether photos should open in Buka, if they open in another app and it's never
     /// asked before.
     pub fn offer_default(&mut self, tx: &mut Tx) {
         if self.viewer != Viewer::Another || appkit::offered_default() {
@@ -28,7 +28,7 @@ impl App {
         }
     }
 
-    /// Has macOS open every kind of photo Picha views in Picha, which has to be in Applications
+    /// Has macOS open every kind of photo Buka views in Buka, which has to be in Applications
     /// for it.
     pub fn make_default(&mut self, tx: &mut Tx) {
         if self.viewer == Viewer::Uninstalled {

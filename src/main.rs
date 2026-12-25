@@ -1,3 +1,3 @@
 fn main() {
-    picha::start();
+    buka::start();
 }

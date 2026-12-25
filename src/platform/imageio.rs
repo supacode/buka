@@ -1,4 +1,4 @@
-//! What macOS's ImageIO does for Picha: decoding cameras' photos, and thumbnails.
+//! What macOS's ImageIO does for Buka: decoding cameras' photos, and thumbnails.
 //!
 //! JPEG, HEIC and HEIF photos, as cameras and iPhones take them: ImageIO decodes them only as
 //! large as they're shown, turned upright by their EXIF orientation. A JPEG it decodes at a half,
@@ -523,7 +523,7 @@ mod tests {
 
     #[test]
     fn an_image_is_meant_to_be_seen_a_point_a_pixel_unless_it_says_otherwise() {
-        let dir = std::env::temp_dir().join(format!("picha-natural-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("buka-natural-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let write = |name: &str, bytes: Vec<u8>| {
             let path = dir.join(name);
@@ -630,7 +630,7 @@ mod tests {
 
     #[test]
     fn a_thumbnail_is_small_upright_and_a_jpeg() {
-        let dir = std::env::temp_dir().join(format!("picha-thumb-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("buka-thumb-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // Stored 400 by 200, and turned a quarter by its EXIF orientation (6).
         let path = dir.join("turned.heic");

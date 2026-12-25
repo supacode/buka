@@ -1,4 +1,4 @@
-//! The File menu. Picha only views photos: the rest hands the photo on screen to macOS, or to
+//! The File menu. Buka only views photos: the rest hands the photo on screen to macOS, or to
 //! the app of macOS's that does the job.
 
 use std::path::Path;
@@ -13,7 +13,7 @@ use crate::library::folder;
 use crate::platform::appkit::{self, Opener};
 use crate::platform::{apps, sips};
 
-/// How many files Open Recent lists when macOS doesn't keep the list, as when Picha runs
+/// How many files Open Recent lists when macOS doesn't keep the list, as when Buka runs
 /// outside its app bundle.
 const RECENT_MAX: usize = 10;
 
@@ -59,7 +59,7 @@ impl App {
         });
     }
 
-    /// Hands the photo to the app at `app`, for what Picha doesn't do: editing, saving,
+    /// Hands the photo to the app at `app`, for what Buka doesn't do: editing, saving,
     /// duplicating, renaming and reverting.
     pub fn open_with(&mut self, app: &Path, tx: &mut Tx) {
         if let Some(path) = self.current.clone()

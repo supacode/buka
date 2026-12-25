@@ -1,9 +1,9 @@
-//! What Picha asks of macOS itself, where Rune doesn't offer it: AppKit's menus, recent
+//! What Buka asks of macOS itself, where Rune doesn't offer it: AppKit's menus, recent
 //! documents, Open With, printing and the default photo viewer (`appkit`), ImageIO's HEIC and
 //! thumbnails (`imageio`), and `sips`'s exports (`sips`).
 //!
 //! `appkit` and `imageio` are the only code that calls macOS's own APIs, and so the only unsafe
-//! code in Picha.
+//! code in Buka.
 
 use std::path::{Path, PathBuf};
 
@@ -11,9 +11,9 @@ pub mod appkit;
 pub mod imageio;
 pub mod sips;
 
-/// The apps of macOS's that Picha hands photos and jobs to.
+/// The apps of macOS's that Buka hands photos and jobs to.
 pub mod apps {
-    /// Prints for Picha, and has its words for the menus.
+    /// Prints for Buka, and has its words for the menus.
     pub const PREVIEW: &str = "/System/Applications/Preview.app";
     /// Imports from cameras, iPhones and scanners.
     pub const IMAGE_CAPTURE: &str = "/System/Applications/Image Capture.app";
@@ -21,10 +21,10 @@ pub mod apps {
     pub const SCREENSHOT: &str = "/System/Applications/Utilities/Screenshot.app";
 }
 
-/// Picha's icon, as macOS shows it where there's no bundle to read it from.
+/// Buka's icon, as macOS shows it where there's no bundle to read it from.
 const ICON: &[u8] = include_bytes!("../../assets/icon.png");
 
-/// Gives the Dock Picha's icon when it runs outside its app bundle, as with `cargo run`,
+/// Gives the Dock Buka's icon when it runs outside its app bundle, as with `cargo run`,
 /// where macOS would show the one it has for any program. In its bundle, macOS shows the bundle's
 /// own icon, with its dark variant where it has one, and this leaves it be.
 pub fn show_icon() {
@@ -32,23 +32,23 @@ pub fn show_icon() {
         return;
     }
     if let Err(why) = rune::set_app_icon(ICON) {
-        eprintln!("Picha: the Dock icon couldn’t be set: {why}");
+        eprintln!("Buka: the Dock icon couldn’t be set: {why}");
     }
 }
 
-/// Whether Picha runs from an app bundle: `Picha.app/Contents/MacOS/Picha`.
+/// Whether Buka runs from an app bundle: `Buka.app/Contents/MacOS/Buka`.
 fn in_bundle() -> bool {
     bundle().is_some()
 }
 
-/// The app bundle Picha runs from, if it runs from one.
+/// The app bundle Buka runs from, if it runs from one.
 fn bundle() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let bundle = exe.ancestors().nth(3)?;
     (bundle.extension()? == "app").then(|| bundle.to_path_buf())
 }
 
-/// The app bundle Picha runs from, if it's been put in Applications, where macOS can always
+/// The app bundle Buka runs from, if it's been put in Applications, where macOS can always
 /// find it to open photos in. A downloaded app opened where it was unzipped runs from a hidden
 /// copy that macOS makes, until it's moved there.
 #[cfg(not(test))]
@@ -70,15 +70,15 @@ mod tests {
     fn only_an_app_in_applications_counts_as_installed() {
         let home = Path::new("/Users/someone");
         for (bundle, installed) in [
-            ("/Applications/Picha.app", true),
-            ("/Applications/Photos/Picha.app", true),
-            ("/Users/someone/Applications/Picha.app", true),
-            ("/Users/someone/Downloads/Picha.app", false),
+            ("/Applications/Buka.app", true),
+            ("/Applications/Photos/Buka.app", true),
+            ("/Users/someone/Applications/Buka.app", true),
+            ("/Users/someone/Downloads/Buka.app", false),
             (
-                "/private/var/folders/x/T/AppTranslocation/1A2B/d/Picha.app",
+                "/private/var/folders/x/T/AppTranslocation/1A2B/d/Buka.app",
                 false,
             ),
-            ("/Volumes/Picha/Picha.app", false),
+            ("/Volumes/Buka/Buka.app", false),
         ] {
             assert_eq!(
                 in_applications(Path::new(bundle), Some(home)),

@@ -1,14 +1,14 @@
-//! What Picha asks of AppKit that Rune doesn't offer:
+//! What Buka asks of AppKit that Rune doesn't offer:
 //!
-//! - its words, in the language macOS runs Picha in, from the string tables of macOS's own
+//! - its words, in the language macOS runs Buka in, from the string tables of macOS's own
 //!   apps and frameworks (see `i18n::system`);
 //! - the apps that can open a photo, for Open With;
 //! - printing through another app, as Finder's File > Print does;
-//! - the system's list of recently opened documents, which macOS keeps for Picha and also
+//! - the system's list of recently opened documents, which macOS keeps for Buka and also
 //!   shows in its Dock menu and in Apple menu > Recent Items;
 //! - the symbols beside the menu bar's items;
 //! - an Edit menu without Emoji & Symbols;
-//! - which app photos open in, and asking for it to be Picha;
+//! - which app photos open in, and asking for it to be Buka;
 //! - remembering whether the window floats on top;
 //! - how many pixels the screens have to a point.
 //!
@@ -43,7 +43,7 @@ pub struct Opener {
     pub name: String,
 }
 
-/// The language macOS runs Picha in, from those its own menus are translated into: the first
+/// The language macOS runs Buka in, from those its own menus are translated into: the first
 /// of the user's preferred languages that AppKit speaks, as an Apple localization (`de`,
 /// `en_GB`, `zh_CN`).
 pub fn language() -> String {
@@ -133,7 +133,7 @@ fn strings(array: &NSArray) -> Vec<String> {
         .collect()
 }
 
-/// The apps that can open `file`: the default first, then the rest by name. Picha isn't
+/// The apps that can open `file`: the default first, then the rest by name. Buka isn't
 /// among them.
 pub fn openers(file: &Path) -> Vec<Opener> {
     #[cfg(test)]
@@ -159,7 +159,7 @@ pub fn print_with(app: &Path, file: &Path) -> Result<(), Error> {
     }
 }
 
-/// The files in Picha's recent documents, newest first.
+/// The files in Buka's recent documents, newest first.
 pub fn recent() -> Vec<PathBuf> {
     #[cfg(not(test))]
     return os::recent();
@@ -167,7 +167,7 @@ pub fn recent() -> Vec<PathBuf> {
     Vec::new()
 }
 
-/// Puts `path` at the top of Picha's recent documents.
+/// Puts `path` at the top of Buka's recent documents.
 pub fn note_recent(path: &Path) {
     #[cfg(not(test))]
     os::note_recent(path);
@@ -175,13 +175,13 @@ pub fn note_recent(path: &Path) {
     let _ = path;
 }
 
-/// Empties Picha's recent documents.
+/// Empties Buka's recent documents.
 pub fn clear_recent() {
     #[cfg(not(test))]
     os::clear_recent();
 }
 
-/// The kinds of photo Picha views, as `assets/Info.plist` tells macOS: those it can be the app
+/// The kinds of photo Buka views, as `assets/Info.plist` tells macOS: those it can be the app
 /// they open in.
 pub const PHOTO_TYPES: [&str; 7] = [
     "public.jpeg",
@@ -193,14 +193,14 @@ pub const PHOTO_TYPES: [&str; 7] = [
     "public.heif",
 ];
 
-/// Which app photos open in, as far as Picha is concerned.
+/// Which app photos open in, as far as Buka is concerned.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Viewer {
-    /// Every kind of photo Picha views opens in Picha.
-    Picha,
+    /// Every kind of photo Buka views opens in Buka.
+    Buka,
     /// Some kinds open in another app.
     Another,
-    /// Picha isn't in Applications (see `platform::installed`), so photos can't be opened in it
+    /// Buka isn't in Applications (see `platform::installed`), so photos can't be opened in it
     /// from wherever it is.
     #[default]
     Uninstalled,
@@ -214,16 +214,16 @@ pub fn viewer() -> Viewer {
     os::viewer()
 }
 
-/// Asks macOS to open every kind of photo Picha views in Picha. macOS answers for each kind in
+/// Asks macOS to open every kind of photo Buka views in Buka. macOS answers for each kind in
 /// its own time, on a thread of its own, so the answers come through the receiver, one for each
-/// of `PHOTO_TYPES`. Picha has to be in Applications.
+/// of `PHOTO_TYPES`. Buka has to be in Applications.
 pub fn make_default_viewer() -> Receiver<Result<(), Error>> {
     #[cfg(not(test))]
     return os::make_default_viewer();
     #[cfg(test)]
     {
         let (answer, answers) = std::sync::mpsc::channel();
-        DEFAULT_VIEWER.with(|d| d.borrow_mut().viewer = Viewer::Picha);
+        DEFAULT_VIEWER.with(|d| d.borrow_mut().viewer = Viewer::Buka);
         for _ in PHOTO_TYPES {
             answer.send(Ok(())).ok();
         }
@@ -231,7 +231,7 @@ pub fn make_default_viewer() -> Receiver<Result<(), Error>> {
     }
 }
 
-/// Whether Picha has asked yet if photos should open in it. It asks only the once, and its
+/// Whether Buka has asked yet if photos should open in it. It asks only the once, and its
 /// preferences remember that it has.
 pub fn offered_default() -> bool {
     #[cfg(test)]
@@ -240,7 +240,7 @@ pub fn offered_default() -> bool {
     os::offered_default()
 }
 
-/// Remembers that Picha has asked if photos should open in it.
+/// Remembers that Buka has asked if photos should open in it.
 pub fn note_offered_default() {
     #[cfg(test)]
     DEFAULT_VIEWER.with(|d| d.borrow_mut().offered = true);
@@ -248,7 +248,7 @@ pub fn note_offered_default() {
     os::note_offered_default();
 }
 
-/// Asks, in a dialog, whether photos should open in Picha, and says whether the answer was yes.
+/// Asks, in a dialog, whether photos should open in Buka, and says whether the answer was yes.
 pub fn ask_to_be_default() -> bool {
     #[cfg(test)]
     return DEFAULT_VIEWER.with(|d| {
@@ -280,7 +280,7 @@ pub fn room() -> Option<[f32; 2]> {
 }
 
 /// Whether the window floats on top of other apps' windows, as View > Float on Top last left it.
-/// Picha's preferences remember it, so it holds from one photo opened from Finder to the next.
+/// Buka's preferences remember it, so it holds from one photo opened from Finder to the next.
 pub fn floats_on_top() -> bool {
     #[cfg(test)]
     return FLOATS_ON_TOP.get();
@@ -318,7 +318,7 @@ pub fn watch_menus() {
 }
 
 /// Keeps Emoji & Symbols (⌃⌘Space) out of the Edit menu, where AppKit and Rune each put it in
-/// every app: Picha has nothing to type into. Call it before the app runs, so it's gone from
+/// every app: Buka has nothing to type into. Call it before the app runs, so it's gone from
 /// the first menu bar on.
 pub fn leave_out_emoji_palette() {
     #[cfg(not(test))]
@@ -348,7 +348,7 @@ thread_local! {
 #[derive(Debug, Default)]
 pub struct DefaultViewer {
     pub viewer: Viewer,
-    /// Whether Picha has asked if photos should open in it.
+    /// Whether Buka has asked if photos should open in it.
     pub offered: bool,
     /// How many times it's asked.
     pub asked: usize,
@@ -360,7 +360,7 @@ pub struct DefaultViewer {
 mod tests {
     use super::PHOTO_TYPES;
 
-    /// Picha asks to be the app for the kinds of photo it tells macOS it views, and no others.
+    /// Buka asks to be the app for the kinds of photo it tells macOS it views, and no others.
     #[test]
     fn the_kinds_of_photo_are_those_info_plist_lists() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/Info.plist");
@@ -594,12 +594,12 @@ mod os {
     }
 
     pub fn viewer() -> Viewer {
-        let Some(picha) = crate::platform::installed().and_then(|app| bundle_id(&app)) else {
+        let Some(buka) = crate::platform::installed().and_then(|app| bundle_id(&app)) else {
             return Viewer::Uninstalled;
         };
         autoreleasepool(|| {
             let workspace = NSWorkspace::shared_workspace();
-            let opens_in_picha = |id: &str| {
+            let opens_in_buka = |id: &str| {
                 let Some(kind) = content_type(id) else {
                     return false;
                 };
@@ -615,10 +615,10 @@ mod os {
                 app.as_deref()
                     .and_then(url_path)
                     .and_then(|app| bundle_id(&app))
-                    .is_some_and(|app| app == picha)
+                    .is_some_and(|app| app == buka)
             };
-            if PHOTO_TYPES.into_iter().all(opens_in_picha) {
-                Viewer::Picha
+            if PHOTO_TYPES.into_iter().all(opens_in_buka) {
+                Viewer::Buka
             } else {
                 Viewer::Another
             }
@@ -627,7 +627,7 @@ mod os {
 
     pub fn make_default_viewer() -> Receiver<Result<(), Error>> {
         let (answer, answers) = mpsc::channel();
-        let Some(picha) = crate::platform::installed().as_deref().and_then(file_url) else {
+        let Some(buka) = crate::platform::installed().as_deref().and_then(file_url) else {
             answer.send(Err(Error::NotDefault(None))).ok();
             return answers;
         };
@@ -653,14 +653,14 @@ mod os {
                             })
                             .ok();
                     });
-                // SAFETY: `workspace`, `picha` and `kind` are live.
+                // SAFETY: `workspace`, `buka` and `kind` are live.
                 // `-setDefaultApplicationAtURL:toOpenContentType:completionHandler:` (macOS 12)
                 // copies the block, and calls it on a queue of its own once macOS has answered,
                 // which may be after asking the user.
                 unsafe {
                     let (): () = msg_send![
                         workspace.as_objc_ptr(),
-                        setDefaultApplicationAtURL: picha.as_objc_ptr(),
+                        setDefaultApplicationAtURL: buka.as_objc_ptr(),
                         toOpenContentType: kind.as_ptr(),
                         completionHandler: done.as_ptr()
                     ];
@@ -670,10 +670,10 @@ mod os {
         answers
     }
 
-    /// Where Picha's preferences remember that it's asked if photos should open in it.
+    /// Where Buka's preferences remember that it's asked if photos should open in it.
     const OFFERED: &str = "OfferedToBeDefaultViewer";
 
-    /// Picha's preferences.
+    /// Buka's preferences.
     fn defaults() -> *mut AnyObject {
         // SAFETY: `+standardUserDefaults` returns the process's defaults, which live as long as
         // it does.
@@ -697,7 +697,7 @@ mod os {
 
     pub fn backing_scale() -> f32 {
         // SAFETY: `+screens` is an NSArray of NSScreens, each of which answers
-        // `-backingScaleFactor`; Picha asks on the main thread, as AppKit wants.
+        // `-backingScaleFactor`; Buka asks on the main thread, as AppKit wants.
         let most = unsafe {
             let screens: *mut AnyObject = msg_send![class!(NSScreen), screens];
             let count: usize = if screens.is_null() {
@@ -716,7 +716,7 @@ mod os {
         if most > 0.0 { most as f32 } else { 2.0 }
     }
 
-    /// `NSWindowStyleMaskTitled | Closable | Miniaturizable | Resizable`: Picha's window.
+    /// `NSWindowStyleMaskTitled | Closable | Miniaturizable | Resizable`: Buka's window.
     const TITLED_WINDOW: usize = 0b1111;
 
     pub fn room() -> Option<[f32; 2]> {
@@ -724,7 +724,7 @@ mod os {
         // SAFETY: `+mainScreen` is the screen with the key window or else the menu bar, or nil
         // with no screen; its `-visibleFrame` leaves out the menu bar and the Dock.
         // `+frameRectForContentRect:styleMask:` says how large a window is around content, here
-        // how much taller its title bar makes it. Picha asks on the main thread, as AppKit wants.
+        // how much taller its title bar makes it. Buka asks on the main thread, as AppKit wants.
         let (visible, frame) = unsafe {
             let screen: *mut AnyObject = msg_send![class!(NSScreen), mainScreen];
             if screen.is_null() {
@@ -745,7 +745,7 @@ mod os {
         ])
     }
 
-    /// Where Picha's preferences remember whether the window floats on top.
+    /// Where Buka's preferences remember whether the window floats on top.
     const FLOATS: &str = "FloatsOnTop";
 
     pub fn floats_on_top() -> bool {
@@ -786,7 +786,7 @@ mod os {
     }
 
     pub fn leave_out_emoji_palette() {
-        // AppKit's own, which it adds as the app finishes launching unless Picha's preferences
+        // AppKit's own, which it adds as the app finishes launching unless Buka's preferences
         // say not to. It reads them as macOS stores them, so a default only registered for the
         // run goes unseen.
         let key = NSString::from_str("NSDisabledCharacterPaletteMenuItem");
@@ -825,7 +825,7 @@ mod os {
     }
 
     /// Calls `f` with each notification `name` that's posted on the main thread, for as long as
-    /// Picha runs. A panic in `f` stops there, and says what was `doing`.
+    /// Buka runs. A panic in `f` stops there, and says what was `doing`.
     fn observe(name: *const AnyObject, doing: &'static str, f: impl Fn(&NSNotification) + 'static) {
         if !on_main_thread() {
             return;
@@ -834,14 +834,14 @@ mod os {
             // SAFETY: the center hands `f` a notification that's live while it runs.
             let note = unsafe { note.as_ref() };
             if panic::catch_unwind(AssertUnwindSafe(|| f(note))).is_err() {
-                eprintln!("Picha: {doing} failed");
+                eprintln!("Buka: {doing} failed");
             }
         });
         let center = NSNotificationCenter::default_center();
         autoreleasepool(|| {
             // SAFETY: `name` is one of AppKit's constant NSStrings, posted on the main thread,
             // and `block` touches only main-thread state and catches panics. The center copies
-            // `block`, and Picha observes for as long as it runs, so the observer token is
+            // `block`, and Buka observes for as long as it runs, so the observer token is
             // never handed back.
             unsafe {
                 let name = NSString::retain_ptr(name);
@@ -858,7 +858,7 @@ mod os {
     }
 
     /// Puts the icons on the items of every menu in the menu bar, as their titles say, and the
-    /// app menu's last English words into the language Picha runs in.
+    /// app menu's last English words into the language Buka runs in.
     fn decorate() {
         autoreleasepool(|| {
             // SAFETY: on the main thread, where the menu bar posts its notification.
@@ -872,7 +872,7 @@ mod os {
         });
     }
 
-    /// Rune names About, Hide and Quit in the app menu in Picha's language, but leaves
+    /// Rune names About, Hide and Quit in the app menu in Buka's language, but leaves
     /// Services, Hide Others and Show All as AppKit made them, in English.
     fn translate_app_menu(menu: &NSMenu) {
         let english = [
