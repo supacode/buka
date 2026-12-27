@@ -1,5 +1,5 @@
 # Builds Buka.app for Apple silicon and Intel Macs, signs it with a Developer ID, has Apple
-# notarize it, and attaches it to the GitHub release for its tag, drafting one if there's none.
+# notarize it, and attaches it to the GitHub release for its tag, publishing one if there's none.
 # README.md's "Releasing" says how to run it, and which secrets it needs; without them the app is
 # signed ad hoc and isn't notarized.
 name: Release
@@ -153,7 +153,7 @@ jobs:
           if-no-files-found: error
 
       # Onto the tag's release, made on GitHub's Releases page, replacing an app attached before;
-      # or onto a draft of one, to look over and publish by hand.
+      # or onto a new one, published straight away with notes GitHub writes.
       - name: Attach it to the release
         if: env.TAG != ''
         env:
@@ -164,6 +164,6 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP" --clobber
           else
-            gh release create "$TAG" "$ZIP" --verify-tag --draft \
+            gh release create "$TAG" "$ZIP" --verify-tag \
               --title "Buka ${{ steps.version.outputs.version }}" --generate-notes
           fi

@@ -182,7 +182,7 @@ On a Mac in GitHub Actions, with Xcode for the dark icon, it builds the app for 
 Intel Macs, signs it with a Developer ID, has Apple notarize it, and attaches
 `Buka-0.2.0-mac.zip` to the tag's release, beside the source code GitHub attaches to every
 release. It takes a few minutes after the release is published. A pushed tag with no release gets
-a draft one; look it over, then publish it. A tag that doesn't match `Cargo.toml`'s version fails.
+one, published as soon as the app is built. A tag that doesn't match `Cargo.toml`'s version fails.
 
 From the Actions tab, Run workflow builds again: given a tag, it attaches the app to that tag's
 release, replacing the one there, as when the build after publishing failed; without one, it just
